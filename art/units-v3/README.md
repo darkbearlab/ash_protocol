@@ -1,0 +1,9 @@
+# 人類敵人站姿 64px（3.234.0，Nano Banana）
+
+使用者 2026-12-22：「敵人的先做人類的站立的就好」。18 種人類敵人（`src/enemy-visuals.js` 的 `UNIT_SPRITES_64`；沒有包含 player 舊圖、平民和外型像怪物的 boss）。
+
+- 產圖：`generate.py`。畫布是遊戲現在的 32px 格（`assets/pixel/atlas.png`）放大到 64×64 格、2048px、綠底，要它原地重畫成 64px，配色、輪廓、武器照舊。提示詞在 `sources/h64/prompts.json`。
+- 第一輪 18 張裡狙擊手、縱火兵、標定兵、小隊長保留了畫布的 2×2 方塊，幾乎沒變；加 `--finer`（明講不要保留 2×2 方塊）重產，成為 `_01`（處理時取編號最大的那張）。
+- 縮圖：`python art/units-v3/process.py h64` → `out/h64/`（18 張 64×64、`compare-1.png`／`compare-2.png` 上排現行、下排新版、`report.json`）。每格四小格投票，之後照 image-color-reduce 的規則先分群再減色（OKLab；無彩群只看明度、其他每 30° 色相一箱；保底色數、面積平方根分配、群內 k-means），每張約 30 色。
+- 裝進遊戲：`python art/units-v3/install.py h64` → `assets/pixel/units-v3/atlas.png`（4 欄、每格 64px），`preview.png` 是兩倍預覽。
+- 原圖存成 1024px（最近鄰縮一半，縮出來的結果與 2048 原檔逐像素相同）。

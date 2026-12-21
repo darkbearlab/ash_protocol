@@ -6,7 +6,7 @@ import {FRAME_RATE_DEFAULT,frameDue,nextDue} from './frame-rate.js';
 import './terminal.js';   // load order only (3.206.3 split)
 import './lines.js';   // load order only (3.206.3 split)
 import './affix-ui.js';   // load order only (3.206.3 split)
-import {SPRITE_NAMES,AFTERMATH_NAMES} from './enemy-visuals.js';
+import {SPRITE_NAMES,AFTERMATH_NAMES,UNIT_ATLAS_64} from './enemy-visuals.js';
 import {CalloutBoard} from './callout-ui.js';
 import {NEST_ATLAS} from './nest-art.js';
 import {DECAL_ATLAS,FactionDecals} from './faction-decals.js';
@@ -50,7 +50,7 @@ export class Renderer {
     for(const url of [SCENERY_ATLAS,DOOR_ATLAS,NEST_ATLAS,DECAL_ATLAS,LOOT_ATLAS,...mapStyleAtlases()]){const image=new Image();image.src=url;this.terrainImages.set(url,image);}
     this.decals=new FactionDecals();   // faction traces on floors and wall faces (3.139.0, docs/FACTION_DECALS.md)
     this.wallImage=new Image();this.wallImage.src=WALL_ATLAS;this.terrainImages.set(WALL_ATLAS,this.wallImage);this.artTones=new ArtToneCache();
-    this.sprites=new Image();this.sprites.src=new URL('../assets/pixel/atlas.png',import.meta.url).href;
+    this.sprites=new Image();this.sprites.src=new URL('../assets/pixel/atlas.png',import.meta.url).href;this.sprites64=new Image();this.sprites64.src=UNIT_ATLAS_64;
     this.classSprites=new Image();this.classSprites.src=CLASS_ATLAS;this.operatorColor=DEFAULT_OPERATOR_COLOR;this.operatorTint=1;this.tintCache=new Map();
     this.aftermath=new Image();this.aftermath.src=new URL('../assets/pixel/aftermath.png',import.meta.url).href;
     // Precompute once at native resolution; avoids Canvas filter support differences on phones.

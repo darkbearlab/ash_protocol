@@ -12,6 +12,12 @@ export const SPRITE_NAMES=Object.freeze(['player','rifleman','raider','sniper','
 export const AFTERMATH_NAMES=Object.freeze(['dead-player','dead-rifleman','dead-raider','dead-sniper','dead-brute','dead-drone','dead-warden','dead-boss','dead-crawler','dead-bomber','muzzle','bullet','plasma','slash','claw','impact','dead-civilian','dead-spitter',...UNIT_SPRITES_V2.map(id=>`dead-${id}`)]);
 // Tone role per atlas cell (3.82.1): props are dimmed, actors brightened. Keyed by name, so cells appended after the
 // original sixteen (civilian) keep the actor tone; the original cells map exactly as the old index<10 rule did.
+// 3.234.0 (user, 2026-12-22: 「敵人的先做人類的站立的就好」): the human enemies' standing art at 64px cells
+// (art/units-v3, Nano Banana) in their own atlas, in this order (append only). The renderer draws these from it and
+// everything else, including their corpses, from the 32px atlases.
+export const UNIT_SPRITES_64=Object.freeze(['rifleman','raider','sniper','brute','warden','designator','gunline','arsonist','burnline','fodder','heavy_flamer','enforcer','squad_leader','gunner','rifleman_infected','raider_infected','rifleman_armored','raider_armored']);
+export const UNIT_ATLAS_64=new URL('../assets/pixel/units-v3/atlas.png',import.meta.url).href;
+export const UNIT_CELL_64=64;
 export const PROP_SPRITE_NAMES=Object.freeze(['cover','barrel','med','ammo','grenade','terminal']);
 export const spriteToneRole=name=>PROP_SPRITE_NAMES.includes(name)?'prop':'unit';
 export const DRAWING_SHAPES=Object.freeze(['humanoid','critter','drone']);

@@ -1,0 +1,74 @@
+{
+ "rifleman": {
+  "source": "rifleman_00.png",
+  "colors": 30
+ },
+ "raider": {
+  "source": "raider_00.png",
+  "colors": 31
+ },
+ "sniper": {
+  "source": "sniper_01.png",
+  "colors": 31
+ },
+ "brute": {
+  "source": "brute_00.png",
+  "colors": 31
+ },
+ "warden": {
+  "source": "warden_00.png",
+  "colors": 30
+ },
+ "designator": {
+  "source": "designator_01.png",
+  "colors": 30
+ },
+ "gunline": {
+  "source": "gunline_00.png",
+  "colors": 30
+ },
+ "arsonist": {
+  "source": "arsonist_01.png",
+  "colors": 31
+ },
+ "burnline": {
+  "source": "burnline_00.png",
+  "colors": 30
+ },
+ "fodder": {
+  "source": "fodder_00.png",
+  "colors": 30
+ },
+ "heavy_flamer": {
+  "source": "heavy_flamer_00.png",
+  "colors": 30
+ },
+ "enforcer": {
+  "source": "enforcer_00.png",
+  "colors": 31
+ },
+ "squad_leader": {
+  "source": "squad_leader_01.png",
+  "colors": 31
+ },
+ "gunner": {
+  "source": "gunner_00.png",
+  "colors": 31
+ },
+ "rifleman_infected": {
+  "source": "rifleman_infected_00.png",
+  "colors": 29
+ },
+ "raider_infected": {
+  "source": "raider_infected_00.png",
+  "colors": 31
+ },
+ "rifleman_armored": {
+  "source": "rifleman_armored_00.png",
+  "colors": 31
+ },
+ "raider_armored": {
+  "source": "raider_armored_00.png",
+  "colors": 31
+ }
+}

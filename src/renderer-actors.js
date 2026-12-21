@@ -4,7 +4,7 @@
 // the renderer, `this.game` the state being drawn and `this.ctx` the canvas.
 import {suppressionStacks} from './suppression.js';
 import {unitTree} from './behavior-tree.js';
-import {ELITE_VISUAL,OPERATIVE_VISUAL,enemyDrawing,enemySprite,enemyTint,spriteToneRole} from './enemy-visuals.js';
+import {ELITE_VISUAL,OPERATIVE_VISUAL,enemyDrawing,enemySprite,enemyTint,spriteToneRole,UNIT_SPRITES_64,UNIT_CELL_64} from './enemy-visuals.js';
 import {classSpriteRect} from './class-art.js';
 import {tintPixels,tintedSprite} from './operator-color.js';
 import {isDark} from './lighting.js';
@@ -31,7 +31,7 @@ export class RendererActors {
   }
   // Enemy tint and elite outline (3.79.1). Untinted, non-elite enemies go straight to sprite(), so they draw exactly
   // as before; cells are cached per source image so theme tone changes cannot reuse a stale canvas.
-  cellCanvas(image,from,key,paint){const byImage=(this.enemyCellCache??=new WeakMap());let cache=byImage.get(image);if(!cache){cache=new Map();byImage.set(image,cache);}if(cache.has(key))return cache.get(key);let canvas=null;try{canvas=document.createElement('canvas');canvas.width=canvas.height=32;const c=canvas.getContext('2d');c.drawImage(image,from.x,from.y,32,32,0,0,32,32);paint(c);}catch{canvas=null;}cache.set(key,canvas);return canvas;}
+  cellCanvas(image,from,key,paint){const n=from.size||32,byImage=(this.enemyCellCache??=new WeakMap());let cache=byImage.get(image);if(!cache){cache=new Map();byImage.set(image,cache);}if(cache.has(key))return cache.get(key);let canvas=null;try{canvas=document.createElement('canvas');canvas.width=canvas.height=n;const c=canvas.getContext('2d');c.drawImage(image,from.x,from.y,n,n,0,0,n,n);paint(c,n);}catch{canvas=null;}cache.set(key,canvas);return canvas;}
   // A ring-only canvas (silhouette spread one pixel, sprite shape removed) drawn after the sprite with shadows off;
   // drawn underneath, the sprite's own shadow blur hid the ring.
   // from.size is the source cell (32 for enemies, CLASS_CELL for operators); the ring is one cell pixel wide.
@@ -39,16 +39,19 @@ export class RendererActors {
   drawOutline(image,from,key,color,a,size){const ring=this.outlineRing(image,from,key,color);if(!ring)return;const n=from.size||32,c=this.ctx,unit=size/32,x=Math.round(a.x-size/2),y=Math.round(a.y-size/2);c.save();c.shadowColor='transparent';c.shadowBlur=0;c.drawImage(ring,0,0,n+2,n+2,x-unit,y-unit,size+2*unit,size+2*unit);c.restore();}
   enemySprite(name,a,size,dark,hidden,tint,outline){
     if(!tint&&!outline)return this.sprite(name,a,size,dark,hidden);
-    const index=this.spriteNames.indexOf(name);if(index<0||!this.sprites.complete||!this.sprites.naturalWidth)return false;
-    const cell={x:index%4*32,y:Math.floor(index/4)*32,size:32},toned=this.artTones?.get(this.sprites,cell,spriteToneRole(name)),image=toned||this.sprites,from=toned?{x:0,y:0}:cell;
+    const cell=this.unitCell(name);if(!cell)return false;const n=cell.size;
+    const toned=this.artTones?.get(cell.image,cell,spriteToneRole(name)),image=toned||cell.image,from=toned?{x:0,y:0,size:n}:cell;
     let source=image,sx=from.x,sy=from.y;
-    if(tint){const tinted=this.cellCanvas(image,from,`tint:${name}:${tint}`,c=>{const pixels=c.getImageData(0,0,32,32);tintPixels(pixels.data,tint);c.putImageData(pixels,0,0);});if(tinted){source=tinted;sx=0;sy=0;}}
+    if(tint){const tinted=this.cellCanvas(image,from,`tint:${name}:${tint}`,(c,m)=>{const pixels=c.getImageData(0,0,m,m);tintPixels(pixels.data,tint);c.putImageData(pixels,0,0);});if(tinted){source=tinted;sx=0;sy=0;}}
     if(dark)source=this.darkActors.get(source);if(hidden)source=this.hiddenActors?.get(source)||source;
-    this.ctx.drawImage(source,sx,sy,32,32,Math.round(a.x-size/2),Math.round(a.y-size/2),size,size);
+    this.ctx.drawImage(source,sx,sy,n,n,Math.round(a.x-size/2),Math.round(a.y-size/2),size,size);
     if(outline)this.drawOutline(image,from,name,outline,a,size);
     return true;
   }
-  sprite(name,a,size=32,dark=false,hidden=false){const index=this.spriteNames.indexOf(name);if(index<0||!this.sprites.complete||!this.sprites.naturalWidth)return false;const cell={x:index%4*32,y:Math.floor(index/4)*32,size:32},toned=this.artTones?.get(this.sprites,cell,spriteToneRole(name));let source=dark?this.darkActors.get(toned||this.sprites):toned||this.sprites;if(hidden)source=this.hiddenActors?.get(source)||source;this.ctx.drawImage(source,toned?0:cell.x,toned?0:cell.y,32,32,Math.round(a.x-size/2),Math.round(a.y-size/2),size,size);return true;}
+  // 3.234.0: a unit's standing cell, from the 64px atlas when it has one there and that image has loaded, else from the
+  // 32px atlas; {image,x,y,size} with size the source cell, which every draw below reads instead of a fixed 32.
+  unitCell(name){const i=UNIT_SPRITES_64.indexOf(name),hi=this.sprites64;if(i>=0&&hi?.complete&&hi.naturalWidth)return {image:hi,x:i%4*UNIT_CELL_64,y:Math.floor(i/4)*UNIT_CELL_64,size:UNIT_CELL_64};const index=this.spriteNames.indexOf(name);if(index<0||!this.sprites.complete||!this.sprites.naturalWidth)return null;return {image:this.sprites,x:index%4*32,y:Math.floor(index/4)*32,size:32};}
+  sprite(name,a,size=32,dark=false,hidden=false){const cell=this.unitCell(name);if(!cell)return false;const n=cell.size,toned=this.artTones?.get(cell.image,cell,spriteToneRole(name));let source=dark?this.darkActors.get(toned||cell.image):toned||cell.image;if(hidden)source=this.hiddenActors?.get(source)||source;this.ctx.drawImage(source,toned?0:cell.x,toned?0:cell.y,n,n,Math.round(a.x-size/2),Math.round(a.y-size/2),size,size);return true;}
   // Elite corpses keep the gold outline so the player can tell which body it was (3.79.1).
   deadOutline(name,a,size,color){const index=this.aftermathNames.indexOf(name);if(index<0||!this.aftermath?.complete||!this.aftermath.naturalWidth)return;const image=this.corpseReady?this.corpseAtlas:this.aftermath;this.drawOutline(image,{x:(index%4)*32,y:Math.floor(index/4)*32},name,color,a,size);}
   effectSprite(name,a,size=32,angle=0,dark=false){const index=this.aftermathNames.indexOf(name),c=this.ctx;if(index<0||!this.aftermath.complete||!this.aftermath.naturalWidth)return false;c.save();c.translate(Math.round(a.x),Math.round(a.y));c.rotate(angle);const source=name.startsWith('dead-')&&this.corpseReady?this.corpseAtlas:this.aftermath;c.drawImage(dark?this.darkActors.get(source):source,(index%4)*32,Math.floor(index/4)*32,32,32,-size/2,-size/2,size,size);c.restore();return true;}

@@ -12,7 +12,7 @@
   "colors": 9
  },
  "dead-bulwark": {
-  "source": "dead-bulwark_00.png",
+  "source": "dead-bulwark_01.png",
   "takes": 1,
   "grid_fit": 1.0,
   "colors": 8

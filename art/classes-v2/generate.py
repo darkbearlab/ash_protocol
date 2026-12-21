@@ -150,7 +150,9 @@ def restyle_prompt(character):
         "GRAYSCALE ONLY: about 9 shades of neutral gray from near black to light gray, no coloured pixels, no anti-aliasing, no gradients, no dithering, no glow, no shadow, no text."
     )
 # The first engineer take kept the old look and the wrench, so the second one says so outright (user: the wrench may go).
-RESTYLE_NOTE = {'engineer': "For this engineer: REMOVE the wrench sticking up from the body entirely, and clearly change the helmet, backpack and vest to the new design of image 2. "}
+# Bulwark (user 2026-12-22): the gun beside it goes; cutting it out by hand left the body wrong, so it is redrawn.
+RESTYLE_NOTE = {'bulwark': "For this bulwark: there is NO gun anywhere; remove the gun lying at the left edge completely and redraw the armoured arm and fist there so the body looks whole. ",
+               'engineer': "For this engineer: REMOVE the wrench sticking up from the body entirely, and clearly change the helmet, backpack and vest to the new design of image 2. "}
 
 def run(client, character, dead, out_dir):
     name = ('dead-' if dead else '') + character
