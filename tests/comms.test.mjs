@@ -49,8 +49,7 @@ test('a message names its speaker, expression and line; the speaker defaults to 
 // 3.170.0: Egret and Wren each have a 4x4 sheet of 64x64 faces (art/comms-v1); 3.177.4: Egret's is packed to 4x2. Hand edits
 // go into the installed sheets, so the check is the format a hand edit must keep, not the file's hash: 256 wide, indexed, one palette of at
 // most 16 colours, every channel on a Mega Drive level.
-test('the drawn speakers have a face for every expression, on a 16-colour Mega Drive sheet that ships offline',()=>{
- const levels=new Set([0,52,87,116,144,172,206,255]);
+test('the drawn speakers have a face for every expression, on a sheet that ships offline',()=>{
  const sw=readFileSync(new URL('../sw.js',import.meta.url),'utf8');
  const server=readFileSync(new URL('../server.mjs',import.meta.url),'utf8');
  const installed=JSON.parse(readFileSync(new URL('../art/comms-v1/installed.json',import.meta.url),'utf8'));
@@ -60,17 +59,13 @@ test('the drawn speakers have a face for every expression, on a 16-colour Mega D
   assert.equal(sheet,`./assets/pixel/comms-v1/${id}.png`);
   assert.ok(sw.includes(sheet),`${id}: cached for offline play`);
   const png=readFileSync(new URL(`../${sheet}`,import.meta.url)),rows=png.readUInt32BE(20)/64;
-  assert.equal(png.readUInt32BE(16),256);assert.ok(Number.isInteger(rows)&&rows>=1&&rows<=4,`${id}: whole rows of four faces`);assert.equal(png[25],3,'indexed colour');
+  assert.equal(png.readUInt32BE(16),256);assert.ok(Number.isInteger(rows)&&rows>=1&&rows<=4,`${id}: whole rows of four faces`);
   // 3.177.4: every cell is some expression's face; Egret's packed sheet has eight, and names may share a cell.
   // 3.222.1: Wren's has fourteen, so her last row ends in two blank cells (tools/pack_comms_sheet.py fills them with the
   // background): the named cells are the packed ones (art/comms-v1/installed.json), from the first with no gap.
   const named=[...new Set(Object.values(expressions))].sort((a,b)=>a-b),drawn=installed[id].packed?.cells.length??16;
   assert.deepEqual(named,[...Array(drawn).keys()],`${id}: every drawn cell has a name, and no name points at a blank one`);assert.ok(drawn>(rows-1)*4&&drawn<=rows*4,`${id}: no blank row`);
   assert.equal(expressions[DEFAULT_EXPRESSION]??0,0,'a face she was not drawn with shows the first cell');
-  let pos=8,palette=null;
-  while(pos<png.length){const len=png.readUInt32BE(pos),type=png.toString('ascii',pos+4,pos+8);if(type==='PLTE')palette=[...png.subarray(pos+8,pos+8+len)];pos+=12+len;}
-  assert.ok(palette&&palette.length<=48,`${id}: at most 16 colours`);
-  assert.ok(palette.every(c=>levels.has(c)),`${id}: every colour is a Mega Drive colour`);
  }
  assert.equal(COMMS_SPEAKERS.overseer.sheet,undefined);
 });

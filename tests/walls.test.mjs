@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
 import {wallStyle,wallGeometry,drawWall,WALL_FACES,WALL_CAPS} from '../src/walls.js';
 import {Game} from '../src/game.js';
 import {Renderer} from '../src/renderer.js';
+import {readPng,cell,spriteProblems} from './helpers/png.mjs';
 
 function arena(){return {seed:321,floor:1,grid:Array.from({length:7},()=>Array(7).fill(1)),seen:Array.from({length:7},()=>Array(7).fill(true)),rooms:[]};}
 function context(){const calls=[],stack=[];return {calls,globalAlpha:1,save(){stack.push(this.globalAlpha);},restore(){this.globalAlpha=stack.pop();},fillRect(...v){calls.push(['rect',this.globalAlpha,...v]);},drawImage(...v){calls.push(['image',this.globalAlpha,...v]);}};}
@@ -38,12 +38,9 @@ test('full battlefield draw stages walls after props, actors and effects and ret
   r.draw(0);assert.ok(stages.indexOf('wall')>=0);assert.ok(stages.indexOf('wall')>stages.lastIndexOf('prop'));assert.ok(stages.indexOf('wall')>stages.lastIndexOf('actor'));assert.ok(stages.includes('trace'));assert.ok(stages.indexOf('wall')>stages.lastIndexOf('trace'));assert.ok(stages.includes('effect'));assert.ok(stages.indexOf('wall')>stages.lastIndexOf('effect'));
   const p=r.project(11,10);assert.deepEqual(r.unproject(p.x,p.y),{x:11,y:10});assert.equal(p.y,200);assert.equal(p.x,188);
 });
-test('generated wall PNGs match their manifest and share an indexed RGB555 palette; offline resources included',async()=>{
-  const base=new URL('../assets/pixel/walls-v1/',import.meta.url),meta=JSON.parse(await readFile(new URL('manifest.json',base),'utf8')),levels=new Set(Array.from({length:32},(_,i)=>Math.round(i*255/31)));assert.equal(Object.keys(meta.sprites).length,16);let shared;
-  for(const [name,record]of Object.entries(meta.sprites)){
-    const png=await readFile(new URL(name+'.png',base));assert.equal(png.readUInt32BE(16),32);assert.equal(png.readUInt32BE(20),32);assert.equal(png[25],3);assert.ok(record.colors<=32);assert.equal(createHash('sha256').update(png).digest('hex'),record.sha256);
-    for(let p=8;p<png.length;){const n=png.readUInt32BE(p);if(png.toString('ascii',p+4,p+8)==='PLTE'){const palette=png.subarray(p+8,p+8+n);assert.ok(n<=96);assert.ok([...palette].every(v=>levels.has(v)));if(shared)assert.deepEqual(palette,shared);shared=palette;}p+=n+12;}
-  }
-  const atlas=await readFile(new URL('atlas.png',base));assert.equal(createHash('sha256').update(atlas).digest('hex'),meta.atlasSHA256);
+// 2026-12-21 (user): what the game reads, not how the file is encoded — no hash, colour count or depth is pinned (docs/PIXEL_ART.md).
+test('sixteen 32px wall textures with hard edges; offline resources included',async()=>{
+  const base=new URL('../assets/pixel/walls-v1/',import.meta.url),meta=JSON.parse(await readFile(new URL('manifest.json',base),'utf8'));assert.equal(Object.keys(meta.sprites).length,16);
+  for(const name of Object.keys(meta.sprites)){const img=readPng(await readFile(new URL(name+'.png',base)));assert.deepEqual([img.width,img.height],[32,32],name);assert.deepEqual(spriteProblems(cell(img),{background:'any'}),[],name);}
   const sw=await readFile(new URL('../sw.js',import.meta.url),'utf8');assert.ok(sw.includes('./src/walls.js'));assert.ok(sw.includes('./assets/pixel/walls-v1/atlas.png'));
 });

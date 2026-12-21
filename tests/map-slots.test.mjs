@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {Game as CurrentGame} from '../src/game.js';
 import {generateWithRecipes,generationSafe,reachable,key,makeEnemy} from '../src/world.js';
 import {ANNEX_RECIPES} from '../src/map-annexes.js';
@@ -19,6 +18,7 @@ import {normalizeProfile} from '../src/progression.js';
 import {partitionGeometry,drawPartition} from '../src/barrier-art.js';
 import {Renderer} from '../src/renderer.js';
 import {snapshot} from '../src/presentation.js';
+import {readPng,cell,spriteProblems} from './helpers/png.mjs';
 
 const generate=(seed,floor=1)=>generateWithRecipes(seed,floor,[],SLOT_RECIPES);
 class Game extends CurrentGame{generateFloor(){return generateWithRecipes(this.seed,this.floor,this.unlockedWeapons,SLOT_RECIPES);}static restore(raw){const g=super.restore(raw);if(g)Object.setPrototypeOf(g,this.prototype);return g;}}
@@ -119,10 +119,8 @@ test('both partition types rise half a tile, use generated textures without rota
   }
 });
 
-test('scenery sprites are independent indexed 32px parts with shared RGB555 palette and source hashes',()=>{
-  const root=new URL('../assets/pixel/scenery-v1/',import.meta.url),manifest=JSON.parse(readFileSync(new URL('atlas.json',root))),levels=new Set(Array.from({length:32},(_,i)=>Math.round(i*255/31)));assert.equal(Object.keys(manifest.sprites).length,16);let palette;
-  for(const [name,entry]of Object.entries(manifest.sprites)){
-    const png=readFileSync(new URL(`${name}.png`,root));assert.equal(png.readUInt32BE(16),32);assert.equal(png.readUInt32BE(20),32);assert.equal(png[25],3);assert.equal(createHash('sha256').update(png).digest('hex'),entry.sha256);
-    for(let p=8;p<png.length;){const n=png.readUInt32BE(p);if(png.toString('ascii',p+4,p+8)==='PLTE'){const colors=png.subarray(p+8,p+8+n);assert.ok(n<=96);assert.ok([...colors].every(v=>levels.has(v)));if(palette)assert.deepEqual(colors,palette);palette=colors;}p+=n+12;}
-  }
+// 2026-12-21 (user): what the game reads, not how the file is encoded — no hash, colour count or depth is pinned (docs/PIXEL_ART.md).
+test('scenery sprites are sixteen independent 32px parts with hard edges',()=>{
+  const root=new URL('../assets/pixel/scenery-v1/',import.meta.url),manifest=JSON.parse(readFileSync(new URL('atlas.json',root)));assert.equal(Object.keys(manifest.sprites).length,16);
+  for(const name of Object.keys(manifest.sprites)){const img=readPng(new URL(`${name}.png`,root));assert.deepEqual([img.width,img.height],[32,32],name);assert.deepEqual(spriteProblems(cell(img),{background:'any'}),[],name);}
 });

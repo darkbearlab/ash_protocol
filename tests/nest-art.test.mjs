@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {drawNest,NEST_ATLAS,drawNestEffect,NEST_EFFECT_MS} from '../src/nest-art.js';
+import {readPng,cell,spriteProblems} from './helpers/png.mjs';
 test('both nest styles choose live/ruin frames without labels and render collapse without mutating state',()=>{
  const calls=[],c={drawImage(...args){calls.push(args);},fillRect(){},save(){},restore(){}},image={complete:true,naturalWidth:128};
  for(const x of [12,13]){
@@ -14,13 +14,11 @@ test('both nest styles choose live/ruin frames without labels and render collaps
   const count=calls.length;drawNestEffect(c,image,fx,a,a,40,NEST_EFFECT_MS);assert.equal(calls.length,count);
  }
 });
-test('eight indexed 32px generated sprites and atlas are hash-checked and offline available',()=>{
+// 2026-12-21 (user): what the game reads, not how the file is encoded — no hash, colour count or depth is pinned (docs/PIXEL_ART.md).
+test('eight 32px nest sprites in a 128×64 atlas, each on a clear background, available offline',()=>{
  const dir=new URL('../assets/pixel/nests-v1/',import.meta.url),manifest=JSON.parse(readFileSync(new URL('atlas.json',dir)));
  assert.equal(Object.keys(manifest.sprites).length,8);
- for(const [name,record]of Object.entries(manifest.sprites)){
-  const png=readFileSync(new URL(name+'.png',dir));assert.equal(png.readUInt32BE(16),32);assert.equal(png.readUInt32BE(20),32);assert.equal(png[25],3);
-  assert.equal(createHash('sha256').update(png).digest('hex'),record.sha256);
- }
- const atlas=readFileSync(new URL(NEST_ATLAS));assert.equal(atlas.readUInt32BE(16),128);assert.equal(atlas.readUInt32BE(20),64);
+ const atlas=readPng(new URL(NEST_ATLAS));assert.deepEqual([atlas.width,atlas.height],[128,64]);
+ for(let i=0;i<8;i++)assert.deepEqual(spriteProblems(cell(atlas,i%4*32,Math.floor(i/4)*32,32,32)),[],`cell ${i}`);
  assert.ok(readFileSync(new URL('../sw.js',import.meta.url),'utf8').includes('./assets/pixel/nests-v1/atlas.png'));
 });

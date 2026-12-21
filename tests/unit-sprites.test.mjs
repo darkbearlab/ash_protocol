@@ -3,37 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createHash} from 'node:crypto';
 import {ENEMY_TYPES} from '../src/data.js';
 import {UNIT_SPRITES_V2,SPRITE_NAMES,AFTERMATH_NAMES,enemySprite,enemyTint} from '../src/enemy-visuals.js';
 
 const root=new URL('../assets/pixel/',import.meta.url),meta=JSON.parse(await readFile(new URL('units-v2/sprites.json',root),'utf8'));
-const levels=new Set(Array.from({length:32},(_,n)=>Math.round(n*255/31))),OUTLINE='12,14,18';
-function chunks(png){const out={};let pos=8;while(pos<png.length){const len=png.readUInt32BE(pos),type=png.toString('ascii',pos+4,pos+8);out[type]??=png.subarray(pos+8,pos+8+len);pos+=12+len;}return out;}
 
-test('units-v2 sprites are real 32px 4-bit indexed PNGs: index 0 transparent, binary alpha, RGB5 colours plus the outline',async()=>{
- const hashes=new Set();
- for(const id of UNIT_SPRITES_V2)for(const name of [id,`dead-${id}`]){
-  const png=await readFile(new URL(`units-v2/${name}.png`,root)),c=chunks(png),entry=meta.sprites[name];
-  assert.ok(entry,name);
-  assert.deepEqual([c.IHDR.readUInt32BE(0),c.IHDR.readUInt32BE(4),c.IHDR[8],c.IHDR[9]],[32,32,4,3],name);
-  assert.ok(c.PLTE.length<=48,name);assert.equal(c.tRNS[0],0,name);
-  assert.ok([...c.tRNS].every((a,i)=>i===0?a===0:a===255),`${name}: only index 0 is transparent`);
-  for(let i=3;i<c.PLTE.length;i+=3){const rgb=[c.PLTE[i],c.PLTE[i+1],c.PLTE[i+2]];assert.ok(rgb.join()===OUTLINE||rgb.every(v=>levels.has(v)),`${name} colour ${rgb}`);}
-  const hash=createHash('sha256').update(png).digest('hex');assert.equal(hash,entry.sha256,name);assert.ok(!hashes.has(hash),name);hashes.add(hash);
- }
- assert.equal(hashes.size,UNIT_SPRITES_V2.length*2);
-});
-
-test('both atlases carry the 22 units after their 18 old cells, in one order, as tools/append_units_v2.py wrote them',async()=>{
+test('both atlases carry the 22 units after their 18 old cells, in one order, as tools/append_units_v2.py wrote them',()=>{
  assert.deepEqual(meta.atlasOrder,[...UNIT_SPRITES_V2]);
  assert.deepEqual(SPRITE_NAMES.slice(18),[...UNIT_SPRITES_V2]);assert.deepEqual(AFTERMATH_NAMES.slice(18),UNIT_SPRITES_V2.map(id=>`dead-${id}`));
  assert.deepEqual(SPRITE_NAMES.slice(16,18),['civilian','spitter']);assert.deepEqual(AFTERMATH_NAMES.slice(16,18),['dead-civilian','dead-spitter']);
- for(const stem of ['atlas','aftermath']){
-  const png=await readFile(new URL(`${stem}.png`,root)),c=chunks(png);
-  assert.deepEqual([c.IHDR.readUInt32BE(0),c.IHDR.readUInt32BE(4)],[128,320],stem);   // 40 cells, 4 to a row
-  assert.equal(createHash('sha256').update(png).digest('hex'),meta.atlases[stem].sha256,stem);
- }
+ // The cells themselves (size, a clear background, hard edges) are checked in tests/art.test.mjs; no hash is pinned
+ // (2026-12-21, docs/PIXEL_ART.md).
 });
 
 test('every unit that borrowed a cell draws its own now; only the elites and the delisted operatives keep a borrowed look',()=>{
