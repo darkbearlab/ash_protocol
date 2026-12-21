@@ -22,6 +22,7 @@
 - 使用者：「32、48、64 像素的版本都幫我做一輪試試看」。48、64 以 `out/edit1` 的 32px 新版當畫布（`--size 48|64 --canvas edit1`），原圖在 `sources/px48`、`px64`，縮好的在 `out/px48`、`px64`。`mock.py` 畫手機實際大小（一格 76 實際像素、琥珀塗裝）的比較圖 `out/phone-76.png`。
 - 使用者選 64，並說倒地圖和新設計脫節，要重新設計：`--size 64 --redesign-dead px64`，畫布是 px64 的倒地圖（保留格子與倒向），參考圖是 px64 的新站姿，姿勢可以完全重畫 → `sources/dead64`、`out/dead64`（`compare.png`：站姿／舊倒地／新倒地）。忍者第一次超過 131k 輸入 token 上限，站姿參考改成 512px 後重產。
 - 使用者看過新倒地圖後：「姿勢還是原版的好，先留著舊版」，但工程師、偵察兵、重裝兵、忍者用同一姿勢重產，裝備細節跟上新版，「要素可以不用硬要補齊」（工程師不留板手）。`--restyle-dead px64`：畫布同上，提示改成保留姿勢與輪廓、只更新裝備 → `sources/restyle64`、`out/restyle64`（`compare.png`：站姿／原姿勢／重產）。工程師第一次幾乎沒變、板手還在（`dead-engineer-take0-wrench.png`），第二次在提示裡明講拿掉板手（`RESTYLE_NOTE`）。dead64 的全新姿勢沒採用，結果留在 `out/dead64`。
+- 重裝兵倒地圖左邊那把槍，使用者要求拿掉（2026-12-22）：`python art/classes-v2/edit_bulwark.py` 在 64px 成品上清掉 x 0～9、y 24～50，手臂那側補上外框。重跑 `process.py restyle64` 之後要再跑一次。
 - 成品 `out/final64`：px64 的 8 張站姿與 4 張倒地（士兵、德魯伊、死靈法師、狂戰士）＋ restyle64 的 4 張倒地。
 - 裝進遊戲：`python art/classes-v2/install.py final64 final64` → `assets/pixel/classes-v2/atlas.png`（256×256，每格 64px），`preview.png` 是兩倍預覽。`tools/install_class_atlas.py`、`pixelize_classes.py`、`normalize_fallen_facing.py` 只處理 classes-v1。
 - 原圖：只留成品用到的 `sources/px64`、`sources/restyle64`，存成 1024px（最近鄰縮一半，每個像素仍是整塊，`process.py` 會放回 2048，縮出來的 32 格與 2048 原檔逐像素相同）。edit1、px48、dead64 的 2048 原圖沒放進專案（太大），提示詞在各自的 `prompts.json`，縮好的結果在 `out/`。
