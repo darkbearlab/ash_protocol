@@ -15,7 +15,9 @@ export const AFTERMATH_NAMES=Object.freeze(['dead-player','dead-rifleman','dead-
 // 3.234.0 (user, 2026-12-22: 「敵人的先做人類的站立的就好」): the human enemies' standing art at 64px cells
 // (art/units-v3, Nano Banana) in their own atlas, in this order (append only). The renderer draws these from it and
 // everything else, including their corpses, from the 32px atlases.
-export const UNIT_SPRITES_64=Object.freeze(['rifleman','raider','sniper','brute','warden','designator','gunline','arsonist','burnline','fodder','heavy_flamer','enforcer','squad_leader','gunner','rifleman_infected','raider_infected','rifleman_armored','raider_armored']);
+export const UNIT_SPRITES_64=Object.freeze(['rifleman','raider','sniper','brute','warden','designator','gunline','arsonist','burnline','fodder','heavy_flamer','enforcer','squad_leader','gunner','rifleman_infected','raider_infected','rifleman_armored','raider_armored',
+  // 3.235.0 (user: 「蟲族、狗、無人機等的也更新」): the swarm, dogs, machines, the boss and the pet, appended.
+  'drone','boss','crawler','bomber','spitter','hive_beast','hive_matriarch','dog','brood','giant_bug','turret','munition','bomber_bot','pet']);
 export const UNIT_ATLAS_64=new URL('../assets/pixel/units-v3/atlas.png',import.meta.url).href;
 export const UNIT_CELL_64=64;
 export const PROP_SPRITE_NAMES=Object.freeze(['cover','barrel','med','ammo','grenade','terminal']);

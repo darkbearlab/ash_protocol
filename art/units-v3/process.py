@@ -13,7 +13,7 @@ ROOT = HERE.parents[1]
 N, CELL = 64, 32
 COLORS = int(next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == '--colors'), 32))
 sys.path.insert(0, str(HERE))
-from generate import ATLAS_ORDER, HUMANS, ATLAS
+from generate import ATLAS_ORDER, ALL as HUMANS, ATLAS  # every unit on the 64px atlas
 
 def is_bg(c):
     r, g, b = c

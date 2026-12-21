@@ -6,7 +6,7 @@ from PIL import Image
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from generate import HUMANS  # same order as UNIT_SPRITES_64
+from generate import ALL as HUMANS  # every unit, same order as UNIT_SPRITES_64
 CELL, COLS = 64, 4
 
 def main():

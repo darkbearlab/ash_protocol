@@ -1,4 +1,4 @@
-# 人類敵人站姿 64px（3.234.0，Nano Banana）
+# 單位站姿 64px（3.234.0 人類敵人、3.235.0 其餘單位，Nano Banana）
 
 使用者 2026-12-22：「敵人的先做人類的站立的就好」。18 種人類敵人（`src/enemy-visuals.js` 的 `UNIT_SPRITES_64`；沒有包含 player 舊圖、平民和外型像怪物的 boss）。
 
@@ -7,3 +7,9 @@
 - 縮圖：`python art/units-v3/process.py h64` → `out/h64/`（18 張 64×64、`compare-1.png`／`compare-2.png` 上排現行、下排新版、`report.json`）。每格四小格投票，之後照 image-color-reduce 的規則先分群再減色（OKLab；無彩群只看明度、其他每 30° 色相一箱；保底色數、面積平方根分配、群內 k-means），每張約 30 色。
 - 裝進遊戲：`python art/units-v3/install.py h64` → `assets/pixel/units-v3/atlas.png`（4 欄、每格 64px），`preview.png` 是兩倍預覽。
 - 原圖存成 1024px（最近鄰縮一半，縮出來的結果與 2048 原檔逐像素相同）。
+
+## 3.235.0：蟲族、狗、無人機等
+
+- 使用者：「蟲族、狗、無人機等的也更新」。`generate.py` 的 `OTHERS`（14 種：無人機、頭目、爬行者、自爆蟲、吐酸蟲、蟲巢獸、蟲母、軍犬、幼蟲、巨蟲、砲台、自爆無人機、炸彈機器人、寵物）接在 18 種人類後面（`ALL` = `UNIT_SPRITES_64`），提示詞把士兵換成生物或機械（`SUBJECT`），一開始就加 `--finer`。
+- 炸彈機器人第一次幾乎沒變，重產一次（`bomber_bot_01.png`）。比較圖 `out/h64/compare-1.png`、`compare-2.png`（16 張一張）。
+- 沒做的：平民（`civilian`）、舊的玩家圖（`player`，遊戲已改用職業圖）。

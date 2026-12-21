@@ -70,5 +70,61 @@
  "raider_armored": {
   "source": "raider_armored_00.png",
   "colors": 31
+ },
+ "drone": {
+  "source": "drone_00.png",
+  "colors": 29
+ },
+ "boss": {
+  "source": "boss_00.png",
+  "colors": 30
+ },
+ "crawler": {
+  "source": "crawler_00.png",
+  "colors": 32
+ },
+ "bomber": {
+  "source": "bomber_00.png",
+  "colors": 29
+ },
+ "spitter": {
+  "source": "spitter_00.png",
+  "colors": 31
+ },
+ "hive_beast": {
+  "source": "hive_beast_00.png",
+  "colors": 31
+ },
+ "hive_matriarch": {
+  "source": "hive_matriarch_00.png",
+  "colors": 30
+ },
+ "dog": {
+  "source": "dog_00.png",
+  "colors": 31
+ },
+ "brood": {
+  "source": "brood_00.png",
+  "colors": 29
+ },
+ "giant_bug": {
+  "source": "giant_bug_00.png",
+  "colors": 31
+ },
+ "turret": {
+  "source": "turret_00.png",
+  "colors": 30
+ },
+ "munition": {
+  "source": "munition_00.png",
+  "colors": 29
+ },
+ "bomber_bot": {
+  "source": "bomber_bot_01.png",
+  "colors": 30
+ },
+ "pet": {
+  "source": "pet_00.png",
+  "colors": 31
  }
 }

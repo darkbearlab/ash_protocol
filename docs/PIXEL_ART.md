@@ -5,7 +5,7 @@
 本節取代下文和各 `*_BRIEF.md`／`*_HANDOFF.md` 裡較嚴的編碼規定。下文保留作為各組素材當初怎麼做的紀錄。
 
 **測試會檢查的（遊戲依賴這些）**——`tests/helpers/png.mjs` 讀出像素後檢查：
-- 尺寸與格子：八職業（3.233.0 起 `classes-v2/atlas.png`）每格 64×64，格子大小由 `src/class-art.js` 的 `CLASS_CELL` 決定；人類敵人的站姿（3.234.0 起 `units-v3/atlas.png`，名單是 `src/enemy-visuals.js` 的 `UNIT_SPRITES_64`）每格 64×64；其他敵人、所有倒地圖、道具、地形、牆、門每格 32×32；圖集格數和順序照 `SPRITE_NAMES`／`AFTERMATH_NAMES`／`classSpriteRect`。
+- 尺寸與格子：八職業（3.233.0 起 `classes-v2/atlas.png`）每格 64×64，格子大小由 `src/class-art.js` 的 `CLASS_CELL` 決定；單位的站姿（3.234.0 人類敵人、3.235.0 其餘單位，`units-v3/atlas.png`，名單是 `src/enemy-visuals.js` 的 `UNIT_SPRITES_64`）每格 64×64；平民、所有倒地圖、道具、地形、牆、門每格 32×32；圖集格數和順序照 `SPRITE_NAMES`／`AFTERMATH_NAMES`／`classSpriteRect`。
 - 背景：單位與道具四周透明；牆、門這類貼圖填滿整格；場景零件與地形兩者皆可。
 - 硬邊：沒有半透明像素（像素放大時會糊）。
 - 八職業是中性灰（三個通道最多差 6），塗裝上色靠明暗換算；灰階大約維持 16～181。

@@ -12,7 +12,21 @@ MODEL = 'gemini-nano-banana-3'
 # atlas order (src/enemy-visuals.js SPRITE_NAMES); only the human enemies
 ATLAS_ORDER = ['player','rifleman','raider','sniper','brute','drone','warden','boss','crawler','bomber','cover','barrel','med','ammo','grenade','terminal','civilian','spitter','designator','gunline','arsonist','burnline','hive_beast','hive_matriarch','dog','fodder','brood','giant_bug','turret','munition','bomber_bot','heavy_flamer','enforcer','squad_leader','gunner','rifleman_infected','raider_infected','pet','rifleman_armored','raider_armored']
 HUMANS = ['rifleman','raider','sniper','brute','warden','designator','gunline','arsonist','burnline','fodder','heavy_flamer','enforcer','squad_leader','gunner','rifleman_infected','raider_infected','rifleman_armored','raider_armored']
+# 3.235.0 (user, 2026-12-22: 「蟲族、狗、無人機等的也更新」): the other units, appended to the 64px atlas in this order.
+OTHERS = ['drone','boss','crawler','bomber','spitter','hive_beast','hive_matriarch','dog','brood','giant_bug','turret','munition','bomber_bot','pet']
+ALL = HUMANS + OTHERS  # = UNIT_SPRITES_64
+CREATURES = {'boss','crawler','bomber','spitter','hive_beast','hive_matriarch','dog','brood','giant_bug','pet'}
+MACHINES = {'drone','turret','munition','bomber_bot'}
+SUBJECT = lambda n: 'monster creature' if n in CREATURES else 'combat machine' if n in MACHINES else 'enemy soldier'
 NOTE = {
+    'drone': 'a hovering twin-rotor drone seen from above: keep the rotors and the sensor lights readable. ',
+    'boss': 'a huge hulking mutant brute: keep him massive and menacing, much bigger-looking than a soldier. ',
+    'brood': 'a small larva-like swarm creature: keep it small inside the image, it is a little unit. ',
+    'munition': 'a small flying suicide munition drone: keep it small and compact in the image. ',
+    'bomber_bot': 'a small walking bomb robot: keep it compact and low. ',
+    'turret': 'a sentry gun on a tripod: keep the gun and the three legs readable. ',
+    'dog': 'an attack dog facing the viewer: keep it a real dog, lean and alert. ',
+    'pet': 'a companion creature: keep it the same friendly-looking animal companion. ',
     'rifleman_infected': 'an infected soldier: keep the sickly, diseased look of the skin and gear. ',
     'raider_infected': 'an infected raider: keep the sickly, diseased look of the skin and gear. ',
     'brute': 'a hulking heavy-armour trooper: keep him much broader and heavier than the others. ',
@@ -32,20 +46,23 @@ def canvas(name):
     out = io.BytesIO(); bg.convert('RGB').resize((N, N), Image.NEAREST).resize((SIZE, SIZE), Image.NEAREST).save(out, 'PNG'); return out.getvalue()
 
 def prompt(name):
-    block = SIZE // N
+    block, human = SIZE // N, name in HUMANS
+    keep = ("Keep the same character, pose, facing, silhouette, proportions, weapon and its placement, and the SAME colour scheme (same hues for the uniform, armour, skin and gear). "
+            if human else "Keep the same creature or machine, pose, facing, silhouette, proportions and parts, and the SAME colour scheme (same hues everywhere). ")
+    detail = ("Use the extra resolution for real detail (armour plates, straps, pouches, the weapon's parts, the face, mask or visor) "
+              if human else "Use the extra resolution for real detail (carapace plates, eyes, teeth, claws, fur, panels, rotors, lights, vents) ")
+    finer = (f"Image 1 was enlarged from 32x32, so its shapes come in 2x2 blocks of the {N}x{N} grid: do NOT keep those 2x2 blocks; redraw every part "
+             f"at the full {N}x{N} resolution, with single-block lines and real new detail, as if drawn natively at {N}x{N}. " if FINER else "")
+    view = "Overhead three-quarter top-down view facing the viewer, standing. " if human else "Same overhead three-quarter top-down view as image 1. "
     return (
-        f"Image 1 is a low-resolution pixel-art enemy soldier sprite for a top-down tactical game, enlarged onto a {N}x{N} grid of {block}-pixel blocks on flat pure green. "
-        f"Repaint it in place as a {N}x{N} pixel-art sprite of the SAME character with more detail: every art pixel is one solid {block}x{block} block on this {N}x{N} grid "
+        f"Image 1 is a low-resolution pixel-art {SUBJECT(name)} sprite for a top-down tactical game, enlarged onto a {N}x{N} grid of {block}-pixel blocks on flat pure green. "
+        f"Repaint it in place as a {N}x{N} pixel-art sprite of the SAME {'character' if human else 'subject'} with more detail: every art pixel is one solid {block}x{block} block on this {N}x{N} grid "
         "(no block split, nothing drawn between blocks, same image size and position). "
-        "Keep the same character, pose, facing, silhouette, proportions, weapon and its placement, and the SAME colour scheme (same hues for the uniform, armour, skin and gear). "
-        "Use the extra resolution for real detail (armour plates, straps, pouches, the weapon's parts, the face, mask or visor) but keep it chunky pixel art for a small game unit: "
+        + keep + detail + "but keep it chunky pixel art for a small game unit: "
         "a bold continuous near-black outline 1 block thick, large clear shapes with clear light and dark planes, no single-pixel noise, no muddy shading. "
-        f"{NOTE.get(name, '')}"
-        + (f"Image 1 was enlarged from 32x32, so its shapes come in 2x2 blocks of the {N}x{N} grid: do NOT keep those 2x2 blocks; redraw every part "
-           f"at the full {N}x{N} resolution, with single-block lines and real new detail, as if drawn natively at {N}x{N}. " if FINER else "")
-        + 
-        "Overhead three-quarter top-down view facing the viewer, standing. No anti-aliasing, no gradients, no dithering, no glow, no shadow, no text. "
-        "Keep the flat pure green (#00FF00) background everywhere outside the character."
+        + NOTE.get(name, '') + finer + view
+        + "No anti-aliasing, no gradients, no dithering, no glow, no shadow, no text. "
+        "Keep the flat pure green (#00FF00) background everywhere outside the " + ('character.' if human else 'subject.')
     )
 
 def run(client, name, out_dir):
