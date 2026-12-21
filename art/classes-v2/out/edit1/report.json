@@ -1,0 +1,98 @@
+{
+ "soldier": {
+  "source": "soldier_00.png",
+  "takes": 1,
+  "grid_fit": 0.996,
+  "colors": 7
+ },
+ "recon": {
+  "source": "recon_00.png",
+  "takes": 1,
+  "grid_fit": 0.989,
+  "colors": 7
+ },
+ "engineer": {
+  "source": "engineer_00.png",
+  "takes": 1,
+  "grid_fit": 0.998,
+  "colors": 7
+ },
+ "druid": {
+  "source": "druid_00.png",
+  "takes": 1,
+  "grid_fit": 0.929,
+  "colors": 8
+ },
+ "necromancer": {
+  "source": "necromancer_01.png",
+  "takes": 2,
+  "grid_fit": 0.905,
+  "colors": 8
+ },
+ "bulwark": {
+  "source": "bulwark_00.png",
+  "takes": 1,
+  "grid_fit": 0.988,
+  "colors": 8
+ },
+ "berserker": {
+  "source": "berserker_00.png",
+  "takes": 2,
+  "grid_fit": 0.852,
+  "colors": 7
+ },
+ "ninja": {
+  "source": "ninja_00.png",
+  "takes": 1,
+  "grid_fit": 0.992,
+  "colors": 7
+ },
+ "dead-soldier": {
+  "source": "dead-soldier_00.png",
+  "takes": 1,
+  "grid_fit": 0.929,
+  "colors": 7
+ },
+ "dead-recon": {
+  "source": "dead-recon_00.png",
+  "takes": 1,
+  "grid_fit": 0.946,
+  "colors": 8
+ },
+ "dead-engineer": {
+  "source": "dead-engineer_00.png",
+  "takes": 1,
+  "grid_fit": 1.0,
+  "colors": 7
+ },
+ "dead-druid": {
+  "source": "dead-druid_00.png",
+  "takes": 2,
+  "grid_fit": 0.874,
+  "colors": 5
+ },
+ "dead-necromancer": {
+  "source": "dead-necromancer_00.png",
+  "takes": 2,
+  "grid_fit": 0.904,
+  "colors": 7
+ },
+ "dead-bulwark": {
+  "source": "dead-bulwark_00.png",
+  "takes": 1,
+  "grid_fit": 0.98,
+  "colors": 8
+ },
+ "dead-berserker": {
+  "source": "dead-berserker_00.png",
+  "takes": 1,
+  "grid_fit": 0.997,
+  "colors": 7
+ },
+ "dead-ninja": {
+  "source": "dead-ninja_00.png",
+  "takes": 2,
+  "grid_fit": 0.851,
+  "colors": 6
+ }
+}

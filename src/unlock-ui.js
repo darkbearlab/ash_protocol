@@ -38,7 +38,7 @@ export function purchaseReason(profile,entry,{settings=UNLOCK_SETTINGS,available
 function characterCard(profile,id,options){
   const c=CHARACTERS[id],entry=unlockEntry(id),owned=unlocked(profile,id),reason=purchaseReason(profile,entry,options);
   const tier=entry.starting?t('unlock-ui.starter'):owned?t('unlock-ui.unlocked'):`${t('unlock-ui.price',{price:entry.price})}`;
-  return `<article class="upgrade-card unlock-card${owned?' unlocked':''}"><canvas data-class-sprite="${id}" width="32" height="32" aria-hidden="true"></canvas><h3>${c.label}</h3><span class="upgrade-tier">${tier}</span>${owned?(c.label.toLowerCase()===c.name.toLowerCase()?'':`<p>${c.name.toUpperCase()}</p>`):`<p>${options.settings.demo?t('unlock-ui.fullRelease'):CORPSE_HINT}</p><button data-unlock-buy="${id}"${reason?' disabled':''}>${reason||t('unlock-ui.unlock')}</button>`}</article>`;
+  return `<article class="upgrade-card unlock-card${owned?' unlocked':''}"><canvas data-class-sprite="${id}" width="64" height="64" aria-hidden="true"></canvas><h3>${c.label}</h3><span class="upgrade-tier">${tier}</span>${owned?(c.label.toLowerCase()===c.name.toLowerCase()?'':`<p>${c.name.toUpperCase()}</p>`):`<p>${options.settings.demo?t('unlock-ui.fullRelease'):CORPSE_HINT}</p><button data-unlock-buy="${id}"${reason?' disabled':''}>${reason||t('unlock-ui.unlock')}</button>`}</article>`;
 }
 // 3.200.0 (user): a record opens from its title; opening it plays the controllers' remarks on the comms bar at the top of
 // the screen (controller.js listens for `data-story`). The field journal shows records brought back this run the same way.
@@ -74,7 +74,7 @@ export function purchaseConfirmMarkup(profile,id){
 
 export function operatorRecoveredMarkup(id,{newly=true}={}){
   const label=characterLabel(id);
-  return `<div class="eyebrow">PERSONNEL RECORD / RECOVERED</div><div class="operator-identity unlock-reveal"><canvas data-class-sprite="${id}" width="32" height="32" aria-hidden="true"></canvas><div><h2>${newly?`${t('unlock-ui.recoveredTitle',{label})}`:`${t('unlock-ui.recoveredId',{label})}`}</h2><p>${newly?t('unlock-ui.recoveredBody'):t('unlock-ui.alreadyUnlocked')}</p></div></div>
+  return `<div class="eyebrow">PERSONNEL RECORD / RECOVERED</div><div class="operator-identity unlock-reveal"><canvas data-class-sprite="${id}" width="64" height="64" aria-hidden="true"></canvas><div><h2>${newly?`${t('unlock-ui.recoveredTitle',{label})}`:`${t('unlock-ui.recoveredId',{label})}`}</h2><p>${newly?t('unlock-ui.recoveredBody'):t('unlock-ui.alreadyUnlocked')}</p></div></div>
 <button class="modal-button" data-modal="close">${t('controller.backToField')}</button>`;
 }
 
@@ -89,5 +89,5 @@ export function resultStoriesMarkup(game,profile){
 
 export function lockedOperatorRow(id,settings=UNLOCK_SETTINGS){
   const c=CHARACTERS[id],price=unlockEntry(id)?.price;
-  return `<div class="term-row locked"><div class="term-pick" aria-disabled="true"><span class="term-caret" aria-hidden="true">×</span><span class="term-face" aria-hidden="true"></span><span class="term-sprite"><canvas data-class-sprite="${id}" width="32" height="32" aria-hidden="true"></canvas></span><span class="term-body"><span class="term-name">${c.label}</span><span class="term-meta">LOCKED · ${settings.demo?t('unlock-ui.demoClosed'):`${t('unlock-ui.price',{price})}`}</span></span></div><p class="term-note">${settings.demo?t('unlock-ui.demoNote'):`${t('unlock-ui.orBuy',{CORPSE_HINT,price})}`}</p></div>`;
+  return `<div class="term-row locked"><div class="term-pick" aria-disabled="true"><span class="term-caret" aria-hidden="true">×</span><span class="term-face" aria-hidden="true"></span><span class="term-sprite"><canvas data-class-sprite="${id}" width="64" height="64" aria-hidden="true"></canvas></span><span class="term-body"><span class="term-name">${c.label}</span><span class="term-meta">LOCKED · ${settings.demo?t('unlock-ui.demoClosed'):`${t('unlock-ui.price',{price})}`}</span></span></div><p class="term-note">${settings.demo?t('unlock-ui.demoNote'):`${t('unlock-ui.orBuy',{CORPSE_HINT,price})}`}</p></div>`;
 }

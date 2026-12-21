@@ -14,7 +14,7 @@ export const presetFor=(h,s,v)=>PRESET_HEX.get(hsvToHex(h,s,v))||null;
 export function colorPickerMarkup(selected,character){
   const current=operatorColor(selected),start=hexToHsv(current.hex||operatorColor(DEFAULT_OPERATOR_COLOR).hex),custom=current.custom?current.hex:'';
   return `<fieldset class="term-list color-list" data-h="${start.h}" data-s="${start.s}" data-v="${start.v}" data-off="${current.hex?'0':'1'}"><legend>${t('color-picker.legend')}</legend>`+
-   `<div class="color-row"><canvas class="color-preview" data-class-sprite="${character}" data-color-preview width="32" height="32" aria-hidden="true"></canvas>`+
+   `<div class="color-row"><canvas class="color-preview" data-class-sprite="${character}" data-color-preview width="64" height="64" aria-hidden="true"></canvas>`+
    t('color-picker.wheel')+
    `<label class="color-value" for="operator-value">${t('color-picker.value')}<span class="color-value-track"><input id="operator-value" type="range" min="0" max="100" step="1" value="${start.v}" aria-describedby="color-readout"><i class="color-stop" aria-hidden="true"></i></span></label>`+
    `<p id="color-readout" class="color-readout" aria-live="polite"></p>`+
