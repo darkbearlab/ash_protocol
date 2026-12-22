@@ -186,6 +186,7 @@ export default Object.freeze({
  "callout-ui.player.not_needed":"Not needed",
  "callout-ui.player.fatal":"That would kill me!",
  "callout-ui.player.tenchu":"Tenchu!",
+ "callout-ui.player.disarmed":"Lost my weapon!",
  // src/characters.js
  "characters.engineer.label":"Engineer",
  "characters.engineer.text":"Builds follower drones and sentry turrets in the workshop and deploys one; units near you reload from your pistol ammo and stay deployed. +50% scrap from salvaging weapons.",

@@ -17,6 +17,7 @@
 // unit's orders and its hazard step, and only when you are the turn's target; the shot alone goes off at the top of the
 // turn (ORDER.top), from where it aimed.
 import {t} from './i18n.js';
+import {playerCallout} from './callouts.js';
 import {ENEMY_TYPES} from './data.js';
 import {pinned} from './suppression.js';
 import {interruptEnemyIntent,enemyCallout,tickSpecials} from './enemy-intents.js';
@@ -59,6 +60,7 @@ export function knockWeapon(g,e){
  g.items.push({x:spot.x,y:spot.y,type:'weapon',weapon:p.weaponBases[slot],slot});
  g.log(t('disarm.knocked',{enemy:enemyDisplayName(e),weapon:g.weaponAt(slot).name,next:g.weaponAt(p.weapon).name}),true);
  g.effects.push({type:'pulse',from:{x:p.x,y:p.y},to:{...spot},radius:.5,color:'#e6c07a',damage:0});   // the weapon lands (the pounce's pulse)
+ playerCallout(g,'disarmed');   // 3.244.0 (user): you say so, as the round lands
  return true;
 }
 function fire(ctx){

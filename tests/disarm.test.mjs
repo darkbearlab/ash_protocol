@@ -57,6 +57,8 @@ test('it warns one round, then a round that lands hurts you and knocks your weap
  p.fireChain={target:'x',count:2};round(g,e);
  assert.ok(p.hp<999,'it still hurts');assert.equal(p.fireChain,null,'a new weapon starts its own chain');assert.equal(e.disarmIntent,undefined);
  assert.equal(p.weapon,next,'switched');assert.deepEqual(p.owned,[next]);
+ const said=g=>g.effects.filter(f=>f.type==='callout'&&f.speaker==='player').map(f=>f.cue);
+ assert.deepEqual(said(g),['disarmed'],'you say so, once (3.244.0)');
  const [w]=knocked(g);assert.equal(w.slot,held);assert.deepEqual({x:w.x,y:w.y},{x:8,y:10},'behind you, away from it');
  assert.ok(g.logs.some(l=>l.text===t('disarm.knocked',{enemy:enemyDisplayName(e),weapon:g.weaponAt(held).name,next:g.weaponAt(next).name})));
  // Picked up again, it is the same weapon: its slot keeps its affix, upgrades and magazine.
@@ -67,7 +69,7 @@ test('it warns one round, then a round that lands hurts you and knocks your weap
 
 test('a miss knocks nothing; out of its sight or its line when it fires, the shot is wasted',()=>{
  const g=field(),p=g.player,e=marksman(g);round(g,e);g.rng=Object.assign(()=>.999,{state:()=>1});
- const held=p.weapon;round(g,e);assert.equal(p.weapon,held,'missed');assert.equal(knocked(g).length,0);
+ const held=p.weapon;round(g,e);assert.equal(p.weapon,held,'missed');assert.ok(!g.effects.some(f=>f.cue==='disarmed'),'nothing lost, nothing said');assert.equal(knocked(g).length,0);
  const k=field(),q=k.player,f=marksman(k);round(k,f);
  for(let y=0;y<k.grid.length;y++)k.grid[y][12]=0;k.reveal();assert.equal(k.sight(f,q),false);
  round(k,f);assert.equal(q.hp,999);assert.equal(knocked(k).length,0);assert.ok(k.logs.some(l=>l.text===t('disarm.lost',{enemy:enemyDisplayName(f)})));

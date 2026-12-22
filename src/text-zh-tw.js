@@ -187,6 +187,7 @@ export default Object.freeze({
  "callout-ui.player.not_needed":"不需要",
  "callout-ui.player.fatal":"會死！",
  "callout-ui.player.tenchu":"天誅！",
+ "callout-ui.player.disarmed":"武器脫手了！",
  // src/characters.js
  "characters.engineer.label":"工程師",
  "characters.engineer.text":"用工坊生產追隨無人機與定點砲台，選一台部署；機體靠近你時用你的手槍彈換彈，部署後不回收。拆解武器的廢料 +50%。",
