@@ -26,7 +26,6 @@ import {THEMES} from './themes.js';
 import {cameraFrame,zoomStep} from './camera.js';
 import './muzzle-flash.js';   // load order only (3.206.3 split)
 import {targetCardPlacement,actorObstacle} from './target-card.js';
-import {floorInfo} from './engine.js';
 // 3.206.3: the class is split by topic; each file holds one topic's methods, copied onto Renderer below (src/mixin.js).
 import {mixin} from './mixin.js';
 import {RendererMap} from './renderer-map.js';
@@ -143,10 +142,7 @@ export class Renderer {
     const c=this.ctx,g=this.game;
     if(this.shift?.strength){c.setTransform(1,0,0,1,0,0);c.fillStyle='#10191a';c.fillRect(0,0,this.canvas.width,this.canvas.height);}
     c.setTransform(this.dpr,0,0,this.dpr,this.dpr*(this.shift?.x||0),this.dpr*(this.shift?.y||0));c.globalAlpha=1;c.imageSmoothingEnabled=false;
-    this.box(0,0,this.w,this.h,'#10191a');
-    const palette=floorInfo(g.floor),radial=c.createRadialGradient(this.w/2,this.h/2,30,this.w/2,this.h/2,this.w*.65);
-    radial.addColorStop(0,'#354337');radial.addColorStop(1,'#101819');c.fillStyle=radial;c.fillRect(0,0,this.w,this.h);
-    const wallCells=this.drawGround(time);
+    const wallCells=this.drawGround(time);   // the backdrop and the bare map, baked while the view holds still (3.237.0)
     this.drawTelegraphs(time);
     const hiddenEnemies=this.drawActors(time);
     this.drawTargeting(time);

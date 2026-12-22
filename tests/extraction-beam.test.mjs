@@ -13,7 +13,7 @@ test('the extraction beam is drawn over the walls, not under them',()=>{
  Renderer.prototype.draw.call(r,0);
  assert.deepEqual(calls,['drawGround','drawTelegraphs','drawActors','drawTargeting','drawEffects','drawWalls','extractionBeam','drawOverlays'],'after walls and partitions, before the tactical overlay and callouts');
  const family=sourceFamily('renderer'),walls=memberText(family,'  drawWalls(wallCells){'),overlays=memberText(family,'  drawOverlays(time,hiddenEnemies){');
- assert.ok(walls.includes('this.wall(a,x,y);')&&walls.includes('this.drawBarrier(b)'),'the wall pass draws walls and partitions');
+ assert.ok(walls.includes('this.copyLayer(this.mapCache.walls);else this.wallFaces(wallCells);')&&memberText(family,'  wallFaces(wallCells){').includes('this.wall(a,x,y);')&&walls.includes('this.drawBarrier(b)'),'the wall pass draws walls and partitions');
  assert.ok(overlays.indexOf('this.drawTacticalOverlays();')>0&&overlays.indexOf('this.drawTacticalOverlays();')<overlays.indexOf('this.drawCallouts(time);'),'the overlays start with the tactical overlay');
  assert.equal(family.split('this.extractionBeam(').length-1,1,'drawn once');
 });

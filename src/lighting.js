@@ -250,6 +250,9 @@ export function lightingEffects(game,attacker,target){
 // Three small pixel bands inside known tiles; never paint hidden terrain.
 // 3.191.0: a survival floor is mapped from the start (Game.mapped); plain objects in tests fall back to `seen`.
 const known=(game,x,y)=>game.mapped?game.mapped(x,y):Boolean(game.seen[y]?.[x]);
+// 3.237.0: everything the shading reads besides the tiles themselves (known, visible, powered), as one string: the map
+// cache (src/renderer-map.js) keeps its baked floor only while this stays the same.
+export const shadingKey=game=>`${lightKey(game)}|${lightEaters(game).map(e=>`${e.x},${e.y},${enemyDef(e).eatsLight}`).join(';')}|${seesInDark(game,game.player)?1:0}`;
 export function floorShading(game,x,y){
   if(!known(game,x,y))return [];
   const directions=[[0,-1],[1,0],[0,1],[-1,0]],bands=[];

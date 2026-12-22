@@ -35,6 +35,9 @@ if(!OUT){console.log('usage: node qa/render-snapshots.mjs --out <file> [--agains
 // Pinned before any page script runs: the same dice, clock and ids every load, and every page error kept.
 const SHIM=`(()=>{let s=20260930;Math.random=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
  const FIXED=Date.UTC(2026,8,30,4,0,0),D=Date;class FD extends D{constructor(...a){super(...(a.length?a:[FIXED]));}static now(){return FIXED;}}globalThis.Date=FD;
+ // 3.237.0: every canvas in software. Reading the battlefield back moves it off the GPU while the map cache's layers stay on
+ // it, and the two pick different texels along scaled edges.
+ const G=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return G.call(this,k,k==='2d'?{...o,willReadFrequently:true}:o);};
  let n=0;if(globalThis.crypto)crypto.randomUUID=()=>'00000000-0000-4000-8000-'+String(++n).padStart(12,'0');
  matchMedia=(orig=>q=>q.includes('prefers-reduced-motion')?{matches:false,media:q,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}}:orig(q))(matchMedia.bind(window));
 })();`;

@@ -9,7 +9,7 @@ import {TERMINAL_TUNING,terminalRemaining} from './terminal.js';
 import {NEST_ATLAS,drawNest,drawNestSprite} from './nest-art.js';
 import {drawDoor,drawPartition,barrierJunctions,drawJunction} from './barrier-art.js';
 import {boundaryOpacityPercent,movementBoundaries} from './movement-boundaries.js';
-import {isDark,floorShading,isBlack,seesInDark} from './lighting.js';
+import {isDark,floorShading,shadingKey,isBlack,seesInDark} from './lighting.js';
 import {drawWall} from './walls.js';
 import {resolveSprite,themeAt} from './themes.js';
 import {missionObjects,missionTarget} from './missions.js';
@@ -192,15 +192,61 @@ if((p.hp>0||p.type==='terminal')&&this.sprite(p.type,a,32)){this.objectHealth(p,
   drawMap(canvas){const c=canvas.getContext('2d'),g=this.game,k=canvas.width/SIZE;c.fillStyle='#10191a';c.fillRect(0,0,canvas.width,canvas.height);for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(g.grid[y][x]===VOID&&g.mapped(x,y)){c.fillStyle='#07090a';c.fillRect(x*k+1,y*k+1,k-2,k-2);c.strokeStyle='#b8392c99';c.lineWidth=1;c.strokeRect(x*k+1.5,y*k+1.5,k-3,k-3);}for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++)if(g.grid[y][x]===1&&g.mapped(x,y)){c.fillStyle=g.visibleTiles.has(`${x},${y}`)?(isDark(g,{x,y})?'#343e62':'#809672'):(isDark(g,{x,y})?'#232a40':'#384b3a');c.fillRect(x*k+1,y*k+1,k-2,k-2);}for(const m of g.props.filter(p=>p.type==='module'))for(const q of moduleCells(m))if(g.mapped(q.x,q.y)){c.strokeStyle=MODULE_TYPES[m.theme].color+'88';c.lineWidth=1;c.strokeRect(q.x*k+1,q.y*k+1,k-2,k-2);}for(const station of g.props.filter(p=>p.type==='terminal'&&g.mapped(p.x,p.y))){c.fillStyle=station.used?'#526c62':'#a3e3c0';c.fillRect(station.x*k+3,station.y*k+3,k-6,k-6);}for(const b of g.barriers)if(b.hp>0&&edgeCells(b).some(p=>g.mapped(p.x,p.y))){const x=(b.x+.5)*k,y=(b.y+.5)*k;c.strokeStyle=b.open?'#8ad2bb':b.type==='door'?'#dec184':'#bdc7bd';c.lineWidth=2;c.beginPath();c.moveTo(x-(b.axis==='y'?k/2:0),y-(b.axis==='x'?k/2:0));c.lineTo(x+(b.axis==='y'?k/2:0),y+(b.axis==='x'?k/2:0));c.stroke();}for(const box of [...g.props.filter(o=>isContainer(o)&&!o.opened&&g.mapped(o.x,o.y)),...g.enemies.filter(e=>e.hp>0&&disguised(e)&&g.mapped(e.x,e.y)).map(disguiseProp)]){c.strokeStyle=CONTAINER_KINDS[box.kind].color;c.lineWidth=2;c.strokeRect(box.x*k+3,box.y*k+3,Math.max(3,k-6),Math.max(3,k-6));}for(const item of g.items)if(g.seen[item.y]?.[item.x]){c.fillStyle='#d9bd7b';c.fillRect(item.x*k+4,item.y*k+4,Math.max(2,k-8),Math.max(2,k-8));}for(const [o,color]of[[g.exitPoint,'#9ee3bf'],...g.visibleEnemies.map(e=>[e,'#e29a78']),...(g.localAllies||[]).map(a=>[a,a.hp>0?'#83efd1':'#b5a774']),[g.player,'#ffcb8c']])if(o===g.exitPoint?g.mapped(o.x,o.y):g.seen[o.y]?.[o.x]){c.fillStyle=color;c.fillRect(o.x*k+2,o.y*k+2,k-4,k-4);}for(const o of [...missionObjects(g).filter(t=>!t.done),...g.visibleEnemies.filter(e=>missionTarget(g,e))])if(g.seen[o.y]?.[o.x]){c.strokeStyle='#88f3ff';c.lineWidth=2;c.strokeRect(o.x*k+1,o.y*k+1,k-2,k-2);}// 3.191.0 (user): the floor map shows every point big and filled, by status: red while held; 3.192.0: framed while targeted.
     for(const [n,pt] of (g.survival?.points||[]).entries()){const color=POINT_COLORS[pointStatus(g,pt)],r=k*1.3,cx=(pt.x+.5)*k,cy=(pt.y+.5)*k;c.fillStyle=color;c.fillRect(cx-r,cy-r,r*2,r*2);c.strokeStyle='#0a0f10';c.lineWidth=1;c.strokeRect(cx-r,cy-r,r*2,r*2);c.fillStyle='#0a0f10';c.font=`bold ${Math.round(r*1.5)}px monospace`;c.textAlign='center';c.textBaseline='middle';c.fillText(pointLetter(n),cx,cy+.5);if(pointTargeted(g,pt))pointFrame(c,cx,cy,r+k*.55,k*.7,1.5,POINT_FRAME);}
 const target=this.targetingEnabled?g.targeted:null;if(target){c.strokeStyle='#ffd9a0';c.strokeRect(target.x*k+.5,target.y*k+.5,k-1,k-1);}}
+  // ---- the map cache (3.237.0, user: save battery) ---------------------------------------------------------------------
+  // The backdrop, the bare floor (tiles, faction decals, pit rims, darkness bands) and the wall faces only change when the
+  // view, the light or what is known changes, so they are baked into two layers and copied while mapKey stays the same.
+  // Whatever moves or can be used up is drawn over them every frame as before. A frame whose view differs from the last
+  // one's is drawn directly, so a sliding or zooming camera neither bakes nor pays for the key; so is a shaking screen.
+  // mapKey must name everything groundTiles and wallFaces read: a new input there belongs in it.
+  mapKey(){
+    const g=this.game,images=[...(this.terrainImages?.values()||[])];
+    // The parts of a floor that never change in play, spelled out once per grid.
+    let fixed=(this.mapNames??=new WeakMap()).get(g.grid);
+    if(!fixed)this.mapNames.set(g.grid,fixed=JSON.stringify([g.seed,g.floor,g.mapStyle,g.facilityFaction,g.rooms?.map(r=>[r.x,r.y,r.w,r.h,r.visualTheme,r.wallStyle]),g.annexes?.map(a=>[a.type,a.footprint]),g.props.filter(p=>p.type==='module').map(p=>[p.x,p.y,p.theme,p.visualTheme,p.rotation])]));
+    const {minX,maxX,minY,maxY}=this.mapView();let tiles='';
+    for(let y=minY-1;y<=maxY+1;y++)for(let x=minX-1;x<=maxX+1;x++){const v=g.grid[y]?.[x];tiles+=v===undefined?'.':String.fromCharCode(48+(v===1?0:v===VOID?1:2)+(g.mapped(x,y)?4:0)+(g.visibleTiles?.has(`${x},${y}`)?8:0)+(g.lighting?.[y]?.[x]===0?16:0));}
+    return [images.filter(i=>i.complete&&i.naturalWidth).length,fixed,shadingKey(g),tiles].join('|');
+  }
+  mapView(){const t=this.tile,cam=this.camera;return {minX:Math.max(0,Math.floor(cam.x-this.w/t/2-1)),maxX:Math.min(SIZE-1,Math.ceil(cam.x+this.w/t/2+1)),minY:Math.max(0,Math.floor(cam.y-this.h/t/2-1)),maxY:Math.min(SIZE-1,Math.ceil(cam.y+this.h/t/2+2))};}
+  mapBase(){
+    const cache=this.mapCache??={view:null,key:null,cells:null,ground:null,walls:null};
+    const view=[this.w,this.h,this.dpr,this.tile,this.camera?.x,this.camera?.y].join('|'),still=view===cache.view;cache.view=view;
+    if(!still)cache.key=null;
+    const key=!still||this.shift?.strength||!globalThis.document?.createElement?null:this.mapKey();
+    const lost=[cache.ground,cache.walls].some(l=>l?.getContext('2d').isContextLost?.());
+    if(lost)cache.key=null;
+    if(key!==null&&key!==cache.key&&!lost)this.bakeMap(cache,key);
+    this.mapBaked=key!==null&&key===cache.key;
+    if(!this.mapBaked){this.backdrop();return this.groundTiles();}
+    this.copyLayer(cache.ground);return cache.cells;
+  }
+  bakeMap(cache,key){
+    const main=this.ctx;
+    try{
+      for(const name of ['ground','walls']){
+        let layer=cache[name];
+        if(!layer){layer=cache[name]=document.createElement('canvas');layer.addEventListener?.('contextrestored',()=>{cache.key=null;});}
+        layer.width=this.canvas.width;layer.height=this.canvas.height;   // also clears it
+        const c=this.ctx=layer.getContext('2d');c.setTransform(this.dpr,0,0,this.dpr,0,0);c.imageSmoothingEnabled=false;
+        if(name==='ground'){this.backdrop();cache.cells=this.groundTiles();}else this.wallFaces(cache.cells.wallCells);
+      }
+      cache.key=key;
+    }finally{this.ctx=main;}
+  }
+  // Pixel for pixel: the layers are as large as the canvas.
+  copyLayer(layer){const c=this.ctx;c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(layer,0,0);c.restore();}
+  backdrop(){
+    const c=this.ctx;this.box(0,0,this.w,this.h,'#10191a');
+    const radial=c.createRadialGradient(this.w/2,this.h/2,30,this.w/2,this.h/2,this.w*.65);
+    radial.addColorStop(0,'#354337');radial.addColorStop(1,'#101819');c.fillStyle=radial;c.fillRect(0,0,this.w,this.h);
+  }
   // The floor pass (3.206.3, from Renderer.draw): floor tiles and what lies on them — traces, vents, hazards, fire, the
   // burrow, move hints, supply signs, the exit, bodies, props, drops, objectives — then the smoke field over them.
   // Returns the wall tiles beside seen floor; drawWalls lays them over everything drawn after this.
-  drawGround(time){
-    const c=this.ctx,g=this.game,t=this.tile,half=t/2,p=g.player;
-    const traceCells=new Map();for(const trace of g.traces){const k=trace.x+','+trace.y;if(!traceCells.has(k))traceCells.set(k,[]);traceCells.get(k).push(trace);}
-    const floorCells=[],wallCells=[];
-    const minX=Math.max(0,Math.floor(this.camera.x-this.w/t/2-1)),maxX=Math.min(SIZE-1,Math.ceil(this.camera.x+this.w/t/2+1));
-    const minY=Math.max(0,Math.floor(this.camera.y-this.h/t/2-1)),maxY=Math.min(SIZE-1,Math.ceil(this.camera.y+this.h/t/2+2));
+  // Its first half, groundTiles, is the bare floor the map cache bakes.
+  groundTiles(){
+    const c=this.ctx,g=this.game,t=this.tile,half=t/2;
+    const floorCells=[],wallCells=[],{minX,maxX,minY,maxY}=this.mapView();
     for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++) {
       const a=this.project(x,y),left=a.x-half,top=a.y-half,seen=g.mapped(x,y);   // 3.191.0: survival maps everything
       if(g.grid[y][x]===VOID)continue;   // 3.164.0 pits: no floor at all (user decision)
@@ -224,6 +270,11 @@ const target=this.targetingEnabled?g.targeted:null;if(target){c.strokeStyle='#ff
       for(const band of floorShading(g,x,y))this.box(left+band.x*t,top+band.y*t,band.w*t,band.h*t,band.color);
       floorCells.push({a,left,top,x,y});c.globalAlpha=1;
     }
+    return {floorCells,wallCells};
+  }
+  drawGround(time,{floorCells,wallCells}=this.mapBase()){
+    const c=this.ctx,g=this.game,t=this.tile,p=g.player;
+    const traceCells=new Map();for(const trace of g.traces){const k=trace.x+','+trace.y;if(!traceCells.has(k))traceCells.set(k,[]);traceCells.get(k).push(trace);}
     const fieldCells=[],bodies=[],later=[];
     // 3.211.0 (docs/KILL_GORE.md 屍體圖層): the floor's bodies by tile, once, for the corpse pass below.
     const deadAt=new Map();for(const dead of g.enemies)if((dead.hp<=0||downed(dead))&&!dead.raised&&!enemyDef(dead)?.energy){const k=dead.x+','+dead.y;if(!deadAt.has(k))deadAt.set(k,[]);deadAt.get(k).push(dead);}
@@ -302,12 +353,16 @@ const target=this.targetingEnabled?g.targeted:null;if(target){c.strokeStyle='#ff
   }
   // Walls and raised partitions (3.206.3, from Renderer.draw) occlude everything drawn before them.
   drawWalls(wallCells){
-    const c=this.ctx,g=this.game,t=this.tile,half=t/2,p=g.player;
+    const c=this.ctx,g=this.game;
     // Raised partitions share the wall occlusion layer; footprints remain on ground edges.
     const seenBarriers=g.barriers.filter(b=>edgeCells(b).some(q=>g.mapped(q.x,q.y)));
     const barriers=[...seenBarriers.map(b=>({b,y:b.y+(b.axis==='x'?.5:.08)})),...barrierJunctions(seenBarriers).map(j=>({j,y:j.y+.081}))].sort((a,b)=>a.y-b.y);
     for(const {b,j}of barriers){c.globalAlpha=(b?g.visible(b):j.edges.some(e=>g.visible(e)))?1:.35;if(b)this.drawBarrier(b);else drawJunction(c,j,this.project(j.x,j.y),this.tile,this.terrainImages,g);c.globalAlpha=1;}
     // Walls occlude all world-space content, including actors, traces and transient effects.
+    if(this.mapBaked)this.copyLayer(this.mapCache.walls);else this.wallFaces(wallCells);
+  }
+  wallFaces(wallCells){
+    const c=this.ctx,g=this.game;
     for(const {a,x,y}of wallCells){
       c.globalAlpha=[[0,-1],[1,0],[0,1],[-1,0]].some(([dx,dy])=>g.visibleTiles?.has((x+dx)+','+(y+dy)))?1:.36;
       this.wall(a,x,y);c.globalAlpha=1;
