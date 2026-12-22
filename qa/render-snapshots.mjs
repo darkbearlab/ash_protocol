@@ -267,7 +267,7 @@ const DOM_HELPERS=`(async()=>{const {VERSION}=await import('./src/version.js');
  window.H=s=>{const e=document.querySelector(s);return e?e.outerHTML.split(VERSION).join('BUILD'):'(none '+s+')';};
  window.click=s=>{const e=document.querySelector(s);if(!e)return false;e.click();return true;};window.wait=ms=>new Promise(r=>setTimeout(r,ms));
  // 3.243.0: no input lands while a mission or a floor is coming up (src/floor-cut.js).
- window.picture=async()=>{for(let i=0;i<60&&__ashSim.renderer.cut;i++)await wait(100);await wait(150);};
+ window.picture=async()=>{for(let i=0;i<90&&__ashSim.renderer.cut;i++)await wait(100);await wait(150);};
  window.settle=async()=>{for(let i=0;i<60;i++){await wait(100);if(!document.querySelector('.control-deck button[disabled]')||i>30)break;}await wait(300);};
  window.__rsIntro=()=>{const b=document.querySelector('#modal [data-modal="intro"]');if(b)b.click();};
  // A screen opened the way its menu button opens it: a button with that data-modal, through the controller's click handler.

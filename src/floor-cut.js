@@ -4,11 +4,12 @@
 // owns it and shows the new floor's HUD and messages when the signal returns; Renderer.draw paints it. It runs on real time.
 // No strobing: one soft line of light, and static that never fills the screen at full contrast. With reduced motion or the
 // signal interference switched off it is a plain fade through dark (`calm`).
-// What the dark says, one after another, and for how long (user: 「Reconnecting → Online → 樓層名」, a beat each).
-export const DARK_BEATS=Object.freeze([['lost',260],['again',380],['online',260],['place',440]]);
+// What the dark says, one after another, and for how long (user: 「Reconnecting → Online → 樓層名」, a beat each;
+// 3.244.0: every beat twice as long, here and at a mission's start).
+export const DARK_BEATS=Object.freeze([['lost',520],['again',760],['online',520],['place',880]]);
 // A mission's first floor (user 2026-12-22: 「Establishing control, stand by → Established. All systems online. → 樓層名」):
 // there is no picture to lose, so it starts in the dark. It waits there (`held`) behind the briefing until that closes.
-export const BEGIN_BEATS=Object.freeze([['link',980],['up',760],['place',480]]);
+export const BEGIN_BEATS=Object.freeze([['link',1960],['up',1520],['place',960]]);
 const lengthOf=beats=>beats.reduce((n,[,ms])=>n+ms,0),darkMs=lengthOf(DARK_BEATS),beginMs=lengthOf(BEGIN_BEATS);
 export const FLOOR_CUT=Object.freeze({breakMs:340,collapseMs:170,darkMs,recoverMs:560,calmOutMs:180,calmDarkMs:darkMs,calmInMs:240,guardMs:250,bands:18});
 export function cutPhase(ms,{calm=false,begin=false}={}){

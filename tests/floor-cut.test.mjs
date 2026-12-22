@@ -7,7 +7,7 @@ import {sourceFamily} from './helpers/source.mjs';
 test('the cut runs break, collapse, dark, recover; the new floor shows only once the dark is over',()=>{
   const T=FLOOR_CUT,dark=T.breakMs+T.collapseMs+T.darkMs,total=dark+T.recoverMs;
   assert.deepEqual([0,T.breakMs,T.breakMs+T.collapseMs,dark,total].map(ms=>cutPhase(ms).name),['break','collapse','dark','recover','done']);
-  assert.equal(cutArrived(dark-1),false);assert.equal(cutArrived(dark),true);assert.ok(total<=2500,'short enough to see on every floor');
+  assert.equal(cutArrived(dark-1),false);assert.equal(cutArrived(dark),true);assert.ok(total<=4000,'the user asked for longer beats (3.244.0); not longer than this on every floor');
   for(let ms=0,last=0;ms<total;ms+=7){const {p}=cutPhase(ms);assert.ok(p>=0&&p<1);last=p;}
 });
 test('the dark says lost, reconnecting, online, then the floor, each long enough to read',()=>{
@@ -21,7 +21,7 @@ test('a mission starts in the dark, held behind its briefing: establishing, esta
   const source=sourceFamily('controller');assert.ok(source.includes('startMissionCut(()=>{floorToast();update();});showBriefing();'));assert.ok(source.includes("if(floorCut?.held&&!$('#modal').open){floorCut.held=false;"));
 });
 test('reduced motion and interference off get a plain fade with no tearing or static',()=>{
-  const names=new Set();for(let ms=0;ms<3000;ms+=5)names.add(cutPhase(ms,{calm:true}).name);
+  const names=new Set();for(let ms=0;ms<8000;ms+=5)names.add(cutPhase(ms,{calm:true}).name);
   assert.deepEqual([...names],['fade-out','dark','fade-in','done']);assert.equal(cutArrived(FLOOR_CUT.calmOutMs+FLOOR_CUT.calmDarkMs,{calm:true}),true);
 });
 test('the turn is saved before the cut, arrival waits behind it, and nothing can be done until it ends',()=>{
