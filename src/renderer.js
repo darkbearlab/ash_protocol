@@ -23,7 +23,7 @@ import './kia-art.js';   // load order only (3.206.3 split)
 import {Splatter} from './gore-art.js';
 import {CorpseLayer} from './corpse-layer.js';
 import {THEMES} from './themes.js';
-import {cameraFrame,zoomStep} from './camera.js';
+import {FRAME_TUNING,cameraFrame,cameraLean,knownBounds,leanStep,zoomStep} from './camera.js';
 import './muzzle-flash.js';   // load order only (3.206.3 split)
 import {targetCardPlacement,actorObstacle} from './target-card.js';
 // 3.206.3: the class is split by topic; each file holds one topic's methods, copied onto Renderer below (src/mixin.js).
@@ -101,8 +101,14 @@ export class Renderer {
   // pulses in place (telegraphs, lamps, vents, smoke) does not count. Anything new that moves on the clock belongs here.
   moving(){
     const now=this.time,z=this.zoomState,x=this.extraction,live=g=>now-g.start<g.duration;
-    return Boolean(this.isBusy?.()||this.pace||this.effects.length||this.shakes.length||this.gore.length||this.rangeFlash||z&&z.tile!==z.goal
+    return Boolean(this.isBusy?.()||this.pace||this.effects.length||this.shakes.length||this.gore.length||this.rangeFlash||this.sliding||z&&z.tile!==z.goal
       ||x&&now-x.start<=EXTRACTION_BEAM.total||this.callouts?.items.some(i=>now<i.expires)||this.glitches.some(live)||[...this.objectGlitches.values()].some(live));
+  }
+  // 3.239.0 (user): drag the battlefield to look around, in screen pixels. The view stays there until it is let go
+  // (`free=null`: the recenter button, an action, the next target).
+  look(dx,dy){
+    const f=this.free??={x:this.camera.x,y:this.camera.y,tile:this.zoomState?.goal||this.tile,zoom:this.zoom,mode:this.mode||'',box:knownBounds(this.game)},clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+    f.x=clamp(f.x-dx/this.tile,f.box.x0,f.box.x1);f.y=clamp(f.y-dy/this.tile,f.box.y0,f.box.y1);this.wake();
   }
   wake(){this.inputAt=performance.now();}
   // The frame is recomputed every frame; only the zoom eases (src/camera.js). A new run, a new floor or a resized board
@@ -110,12 +116,21 @@ export class Renderer {
   updateCamera(dt){
     // While the operative falls (3.174.0) the camera looks at nothing else.
     const g=this.game,fallen=this.kia,locked=!fallen&&this.targetingEnabled?g.targeted:null,holds=fallen?[]:this.effects.filter(e=>e.type==='cameraHold'&&this.time-e.time<e.duration).map(e=>e.to);
-    const frame=cameraFrame(this.visualActor(g.player),locked?this.visualActor(locked):null,fallen?null:this.aim,this.w,this.h,this.zoom,holds);
-    const scene=[g.seed,g.floor,this.w,this.h].join(':'),key=[this.zoom,this.mode||'',this.aim?'aim':'',locked?.id??'',holds.length?'hold':''].join('|');
-    this.zoomState=zoomStep(scene===this.cameraScene?this.zoomState:null,{key,want:frame.tile,dt,reduceMotion:this.reduceMotion});this.cameraScene=scene;
-    this.camera={x:frame.x,y:frame.y};this.tile=this.zoomState.tile*(this.kiaZoom||1);
+    const target=locked?this.visualActor(locked):null,aim=fallen?null:this.aim,points=[target,aim,...holds].filter(Boolean);
+    const scene=[g.seed,g.floor,this.w,this.h].join(':'),sameScene=scene===this.cameraScene;
+    // A dragged view (look) ends when an aim starts or ends, a scene takes the camera, or the floor changes.
+    if(this.free&&(!sameScene||fallen||this.pace||this.free.mode!==(this.mode||'')))this.free=null;
+    const free=this.free,frame=free?{tile:Math.min(FRAME_TUNING.tile*this.zoom,free.tile*this.zoom/free.zoom)}:cameraFrame(this.visualActor(g.player),target,aim,this.w,this.h,this.zoom,holds);
+    const key=[this.zoom,this.mode||'',this.aim?'aim':'',locked?.id??'',holds.length?'hold':''].join('|');
+    this.zoomState=zoomStep(sameScene?this.zoomState:null,{key:free?`free|${this.zoom}`:key,want:frame.tile,dt,reduceMotion:this.reduceMotion});this.cameraScene=scene;
+    this.tile=this.zoomState.tile*(this.kiaZoom||1);
+    // 3.239.0: where the camera stands from the operative: leaning towards what it frames, or wherever it was dragged.
+    const you=this.visualActor(g.player),goal=free?{x:free.x-you.x,y:free.y-you.y}:this.leanGoal=cameraLean(you,points,this.w,this.h,this.zoomState.goal,sameScene&&this.leanKey===key?this.leanGoal:null);
+    this.leanKey=key;this.lean=free?goal:leanStep(sameScene?this.lean:null,goal,{dt,reduceMotion:this.reduceMotion});
+    this.sliding=this.lean.x!==goal.x||this.lean.y!==goal.y;this.camera={x:you.x+this.lean.x,y:you.y+this.lean.y};
+    if(this.wasFree!==Boolean(free)){this.wasFree=Boolean(free);this.onLook?.(this.wasFree);}
     // 3.204.0 boss scenes (src/boss-scenes.js): the camera slides from its usual framing onto the boss and back.
-    const f=this.sceneFocus;if(f&&f.blend>0)this.camera={x:frame.x+(f.x-frame.x)*f.blend,y:frame.y+(f.y-frame.y)*f.blend};
+    const f=this.sceneFocus;if(f&&f.blend>0)this.camera={x:this.camera.x+(f.x-this.camera.x)*f.blend,y:this.camera.y+(f.y-this.camera.y)*f.blend};
   }
   placeTargetCard(){
     const ui=this.targetUI,g=this.game;if(!ui)return;
@@ -130,9 +145,9 @@ export class Renderer {
     const compact=this.w<240;if(ui.compact!==compact){ui.card.classList.toggle('compact',compact);ui.compact=compact;ui.dirty=true;}
     const width=Math.min(104,this.w-10);
     if(ui.width!==width||ui.dirty){ui.card.style.width=`${width}px`;ui.width=width;ui.height=Math.ceil(ui.card.getBoundingClientRect().height);ui.dirty=false;}
-    const a=this.projectActor(target),p=this.projectActor(this.game.player),fallbackActors=!this.sprites.complete||!this.sprites.naturalWidth;
+    const a=this.projectActor(target),p=this.projectActor(this.game.player),away=a.x<0||a.y<0||a.x>this.w||a.y>this.h,fallbackActors=!this.sprites.complete||!this.sprites.naturalWidth;
     const obstacles=[{x:6,y:6,w:118,h:54,weight:60},{x:this.w-140,y:this.h-40,w:134,h:34,weight:60}];
-    const pos=targetCardPlacement({target:a,player:p,tile:this.tile,width:this.w,height:this.h,cardWidth:width,cardHeight:ui.height,bottomInset:44,previousCorner:ui.corner,obstacles,blockers:this.game.visibleEnemies.filter(e=>e!==target).map(e=>actorObstacle(this.projectActor(e),this.tile,fallbackActors)),fallbackActors});
+    const pos=away?null:targetCardPlacement({target:a,player:p,tile:this.tile,width:this.w,height:this.h,cardWidth:width,cardHeight:ui.height,bottomInset:44,previousCorner:ui.corner,obstacles,blockers:this.game.visibleEnemies.filter(e=>e!==target).map(e=>actorObstacle(this.projectActor(e),this.tile,fallbackActors)),fallbackActors});
     if(!pos){ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');return;}
     ui.corner=pos.corner;ui.card.style.visibility='visible';
     const signature=[pos.x,pos.y,pos.link.x,pos.link.y,a.x,a.y,this.w,this.h].join(',');

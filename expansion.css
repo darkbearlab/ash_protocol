@@ -93,6 +93,8 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 @media(prefers-reduced-motion:reduce){.low-health.on{animation:none;opacity:.8}}
 .map-tools{position:absolute;bottom:0;right:0;gap:2px;pointer-events:auto}
 .map-tools .map-button{width:32px;min-width:32px;height:32px;background:#17251bbb;font-size:18px}
+/* 3.239.0: the view has been dragged away; this brings it back */
+.map-tools .map-button.away{border-color:#ffc861;background:#5a4312;color:#ffe3a0}
 
 #orientation-guard{position:fixed;inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;padding:24px;background:#10191a;text-align:center}
 #orientation-guard[open]{display:grid;place-items:center}#orientation-guard::backdrop{background:#10191a}#orientation-guard span{display:block;font:52px var(--mono);color:var(--orange);margin-bottom:12px}

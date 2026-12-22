@@ -57,6 +57,7 @@ import {Renderer} from './render.js';
 import {AudioEngine,AUDIO_TUNING,volumePercent} from './audio.js';
 import {GRIT_LEVELS,gritLevel} from './audio-grit.js';
 import {frameRate,nextFrameRate} from './frame-rate.js';
+import {FRAME_TUNING} from './camera.js';
 import {normalizeKey,parseBindings,defaultBindings,keyLookup} from './hotkeys.js';
 import {eventSounds,actionSound} from './sound-cues.js';
 import {engagementHeard,freshCombat,stepCombat,musicTrack} from './music-state.js';
@@ -226,6 +227,7 @@ function act(type,arg) {
   if(!success&&game.refusal)sayLine(game.refusal.cue,game.refusal.item?{item:game.refusal.item}:{});
   if(!success&&game.refusal?.cue==='out_of_range'){renderer.flashRange();retarget();}   // 3.165.0: where you could shoot from here
   if(success)retarget();
+  if(success&&type!=='flashlight')renderer.free=null;   // 3.239.0: a dragged view comes back to watch what you did
   if(success){
     // Persist the fully resolved turn before presenting any of its snapshots.
     lastActionLogs=freshLogs(oldLog);persist();lockUntil=performance.now()+120;const cue=actionSound(type==='usePrepared'?preparedEntry(game.player,arg.category)?.action:type);if(cue)audio.play(cue);noteCombat(false);
@@ -549,13 +551,22 @@ $('#field-messages').addEventListener('click',e=>{if(!e.target.closest('button')
 $('#modal').addEventListener('close',()=>{titleFlow=false;syncMusic();endRecordComms();if(courseCard)closeCourseCard();else if(courseWaiting){setCourseWaiting(false);courseNext();}});
 $('#modal').addEventListener('cancel',e=>{if(!entered||game.pendingPerks||game.status!=='playing')e.preventDefault();});
 let pointerStart=null;
-$('#battle').addEventListener('pointerdown',e=>{pointerStart=(playback&&!skipEnabled())||orientationBlocked?null:{x:e.clientX,y:e.clientY};});
+$('#battle').addEventListener('pointerdown',e=>{if(!e.isPrimary)return;pointerStart=(playback&&!skipEnabled())||orientationBlocked?null:{x:e.clientX,y:e.clientY,id:e.pointerId};});
+// 3.239.0 (user): dragging the field looks around it. It took the place of the swipe step: telling a flick from a drag would
+// now and then cost a turn. The direction pad and a tap on the next tile move.
+$('#battle').addEventListener('pointermove',e=>{
+  const s=pointerStart;if(!s||e.pointerId!==s.id||playback||orientationBlocked||bossScene||kia||$('#modal').open)return;
+  if(!s.drag){if(Math.hypot(e.clientX-s.x,e.clientY-s.y)<=FRAME_TUNING.dragPx)return;s.drag=true;try{$('#battle').setPointerCapture(e.pointerId);}catch{}}
+  renderer.look(e.clientX-s.x,e.clientY-s.y);s.x=e.clientX;s.y=e.clientY;
+});
+renderer.onLook=away=>$('.map-tools [data-action="center"]').classList.toggle('away',away);
 $('#battle').addEventListener('pointerup',e=>{
+  if(pointerStart&&e.pointerId!==pointerStart.id)return;
+  if(pointerStart?.drag){pointerStart=null;return;}
   if(pointerStart&&skipPlayback()&&$('#modal').open){pointerStart=null;return;}
   if(playback||orientationBlocked||$('#modal').open||!pointerStart){pointerStart=null;return;}
-  const dx=e.clientX-pointerStart.x,dy=e.clientY-pointerStart.y;pointerStart=null;
-  // One swipe = one cardinal step. No hidden pathfinding or multi-turn tap movement.
-  if(Math.hypot(dx,dy)>24){if(Math.abs(dx)>Math.abs(dy))move(Math.sign(dx),0);else move(0,Math.sign(dy));return;}
+  const slid=Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>FRAME_TUNING.dragPx;pointerStart=null;if(slid)return;   // begun during playback, so it never became a drag
+  // A tap: one step at most, no hidden pathfinding.
   const r=$('#battle').getBoundingClientRect(),pos=renderer.unproject(e.clientX-r.left,e.clientY-r.top);
   if(renderer.mode==='pet'){setPetAim(pos);return;}
   if(renderer.mode==='drone'){setDroneAim(pos);return;}

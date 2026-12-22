@@ -188,7 +188,9 @@ export class Game {
     forgetSeenAftermath(this);
     this.autoTarget();
   }
-  autoTarget(){if(blindAim(this))return;if(!this.targeted)this.target=this.visibleEnemies.filter(e=>!isNoncombatant(e)).sort((a,b)=>distance(this.player,a)-distance(this.player,b))[0]?.id??null;}
+  // 3.239.0 (user): it never picks one you only see around its corner and cannot hit; with no other, nothing is locked. You
+  // can still lock one yourself, and a lock already held stays when its enemy steps behind a corner.
+  autoTarget(){if(blindAim(this))return;if(!this.targeted)this.target=this.visibleEnemies.filter(e=>!isNoncombatant(e)).sort((a,b)=>distance(this.player,a)-distance(this.player,b)).find(e=>cornerRay(this,this.player,e).reason!=='target_corner_hidden')?.id??null;}
   log(text,danger=false,realText=null){if(silenced(this))return;this.logs.unshift({turn:this.turn,text:this.realMode&&realText!==null?realText:text,danger});this.logs=this.logs.slice(0,50);}
   get weaponCapacity(){return CHARACTERS[this.player.character].weaponCapacity;}
   get plateCapacity(){return plateCapacityOf(this.player);}   // 加掛板架: 3.148.0

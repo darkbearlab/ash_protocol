@@ -5,12 +5,16 @@ import {Game,SIZE,makeEnemy} from '../src/engine.js';
 import {cameraFrame} from '../src/camera.js';
 
 function arena(){const g=new Game(70);g.barriers=[];g.grid=Array.from({length:SIZE},()=>Array(SIZE).fill(1));g.lighting=fullLighting(g.grid);Object.assign(g.player,{x:10,y:10});g.enemies=[];g.props=[];g.hazards=[];g.marks=[];g.items=[];g.reveal();return g;}
-test('square camera centers player and fits any visible target, even maximum zoom',()=>{
+// 3.239.0 (user): the camera frames both by zooming out a little and sliding, instead of keeping the player in the middle.
+test('square camera fits player and any visible target, sliding before it zooms far out',()=>{
   const p={x:13,y:13};for(const side of [128,200,318,388,665,1022])for(const zoom of [.65,1,1.6])for(let dx=-10;dx<=10;dx++)for(let dy=-10;dy<=10;dy++){
-    const target={x:p.x+dx,y:p.y+dy},f=cameraFrame(p,target,null,side,side,zoom);
-    assert.equal(f.x,p.x);assert.equal(f.y,p.y);
-    assert.ok(Math.abs(dx*f.tile)+f.tile*.9<side/2);assert.ok(Math.abs(dy*f.tile)+f.tile*.9<side/2);
+    const target={x:p.x+dx,y:p.y+dy},f=cameraFrame(p,target,null,side,side,zoom),usual=cameraFrame(p,null,null,side,side,zoom),label=[side,zoom,dx,dy].join();
+    for(const a of [p,target])for(const k of ['x','y'])assert.ok((Math.abs(a[k]-f[k])+.9)*f.tile<side/2,label);
+    assert.ok(f.tile<=usual.tile,label);
+    if(f.tile<usual.tile*.799)assert.ok(f.tile*(Math.max(Math.abs(dx),Math.abs(dy))+2.8)>side-1e-6,label+': further out only when both would not fit');
   }
+  const near=cameraFrame(p,{x:15,y:14},null,375,375);assert.deepEqual([near.x,near.y],[13,13],'nothing to slide for');
+  const far=cameraFrame(p,{x:23,y:13},null,375,375);assert.ok(far.x>13&&far.x<18.1&&far.y===13);assert.ok(far.tile>375/12.9,'was 16.7 when the player stayed in the middle');
 });
 test('grenade aim and locked target fit simultaneously without changing cardinal projection',()=>{
   const p={x:13,y:13},target={x:23,y:13},aim={x:13,y:8},f=cameraFrame(p,target,aim,318,318,1.6);

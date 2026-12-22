@@ -58,6 +58,7 @@ game.attackStatus(observer, target) 不耗亂數，回傳：
 - attackable 是這個觀察者自身視線與轉角幾何結果，**不包含武器射程、彈藥、冷卻、近戰跨邊界限制**；UI 仍需併用既有檢查。玩家原有的友軍共享觀測選敵保持；共享觀測時以既有 targetDetails.withinRange／Game.action 驗證為準，不能用這個單位自身的 visible=false 禁用共享觀測射擊。
 - targetExposed 指這條射線是否用到目標暴露探身點，非全方向標記。exposureRemaining 為 until-turn；0 表示演出中的當輪仍有效，回合結束清除。peekDirection 是攻擊者將使用的方向。
 - targetDetails.attack 同步提供結果。原卡片只補「轉角未暴露／轉角暴露」避免誤認故障；完整方向／狀態標示交 Claude。
+- 3.239.0（使用者）：自動鎖定（`Game.autoTarget` 與「超出射程時自動改鎖」）不選 `target_corner_hidden` 的敵人；只看得到這種敵人時不鎖定。手動鎖定照舊，已鎖定的敵人躲回轉角時也不會自動放開。
 - 不要把未知敵人的 tactics.target/goal 畫給玩家；只能在已知資訊範圍顯示。
 
 ## 驗證

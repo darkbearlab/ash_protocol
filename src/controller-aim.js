@@ -25,6 +25,7 @@ import {LINE_TUNING} from './lines.js';
 import {hookBladeFire} from './melee-ui.js';
 import {$,act,autoRetarget,game,modal,persist,playback,renderer,sayLine,skipEnabled} from './controller.js';
 import {ending} from './controller-comms.js';
+import {cornerHidden} from './actor-visuals.js';
 import {drawOperatorSprites} from './controller-deploy.js';
 import {notify,slotLabel,update} from './controller-hud.js';
 import {deployLine,showInventory,showTerminal,showWorkshop} from './controller-pack.js';
@@ -126,10 +127,10 @@ export function toggleTargeting(){renderer.targetingEnabled=!renderer.targetingE
 export function retarget(){
   if(!autoRetarget||game.status!=='playing')return;
   const p=game.player,w=game.weapon,locked=game.enemies.find(e=>e.id===game.target&&e.hp>0);if(!locked||disguised(locked)||w.melee||distance(p,locked)<=w.range)return;
-  const inRange=game.visibleEnemies.filter(e=>e.hp>0&&!isNoncombatant(e)&&distance(p,e)<=w.range).sort((a,b)=>distance(p,a)-distance(p,b));
+  const inRange=game.visibleEnemies.filter(e=>e.hp>0&&!isNoncombatant(e)&&distance(p,e)<=w.range&&!cornerHidden(game,e)).sort((a,b)=>distance(p,a)-distance(p,b));
   const pick=inRange.find(e=>game.shotClear(p,e))||inRange[0];if(pick)game.target=pick.id;
 }
-export function cycleTarget(){const list=game.visibleEnemies;if(!list.length){notify(t('controller.noVisibleEnemies'));return;}game.target=list[(list.findIndex(x=>x.id===game.target)+1)%list.length].id;update();}
+export function cycleTarget(){const list=game.visibleEnemies;if(!list.length){notify(t('controller.noVisibleEnemies'));return;}game.target=list[(list.findIndex(x=>x.id===game.target)+1)%list.length].id;renderer.free=null;update();}
 // The nine-cell layout moves the two buttons rather than duplicating them, so every [data-action] lookup, handler and
 // disabled state keeps working; classic puts reload back after fire and interact last, which is the markup order.
 // Keyboard (3.121.0). Every command runs the same function its button does.
@@ -139,7 +140,8 @@ export const HOTKEY_RUN={moveUp:()=>move(0,-1),moveLeft:()=>move(-1,0),moveDown:
   // weapons is frequent. No gesture switches weapons directly: that costs a turn, and the tab shows the cost.
   cycleTarget:()=>cycleTarget(),toggleTargeting:()=>toggleTargeting(),flashlight:()=>act('flashlight'),bag:()=>showInventory(),weapons:()=>showInventory('weapon'),map:()=>showMap(),center:()=>centerCamera(),zoomIn:()=>zoomBy(.15),zoomOut:()=>zoomBy(-.15)};
 export function zoomBy(step){renderer.zoom=Math.max(.65,Math.min(1.6,renderer.zoom+step));renderer.resize();}
-export function centerCamera(){renderer.zoom=1;renderer.resize();renderer.camera={x:game.player.x,y:game.player.y};}
+// 3.239.0: also lets go of a dragged view; the camera slides back by itself.
+export function centerCamera(){renderer.zoom=1;renderer.free=null;renderer.resize();}
 export function recoverCorpse(){if(!operatorReady(game))return;const corpse=game.operatorCorpse,owned=availableCharacters(profile()).includes(corpse.character);
   if(!game.recoverOperator()){update();return;}
   persist();update();modal(operatorRecoveredMarkup(corpse.character,{newly:!owned}),true);drawOperatorSprites();}

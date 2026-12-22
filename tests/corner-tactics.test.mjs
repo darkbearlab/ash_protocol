@@ -120,3 +120,13 @@ test('failed routes retain hold retry limits and disabled peers cannot justify h
  g.turn++;assert.equal(combatStep(g,e,g.player,{range:7,peers:g.enemies,hold:true}),null);
  e.tactics=null;other.control.disabled=2;assert.equal(combatStep(g,e,g.player,{range:7,peers:g.enemies,hold:true}),null);
 });
+
+// 3.239.0 (user): the automatic lock leaves out an enemy seen only around its corner.
+test('auto-target never picks an enemy hidden behind its corner; a manual lock on one stays',()=>{
+ const g=arena();for(let y=1;y<=10;y++)g.grid[y][10]=0;
+ Object.assign(g.player,{x:12,y:11});const hidden=foe(g,9,10);hidden.alert=true;g.target=null;g.reveal();
+ assert.ok(g.visibleEnemies.includes(hidden));assert.equal(cornerRay(g,g.player,hidden).reason,'target_corner_hidden');assert.equal(g.target,null,'seen, not locked');
+ const open=foe(g,18,11);g.reveal();assert.ok(distance(g.player,open)>distance(g.player,hidden));assert.equal(g.target,open.id,'the farther one you can hit');
+ g.target=hidden.id;g.reveal();assert.equal(g.target,hidden.id,'your own choice');
+ g.target=null;open.hp=0;g.reveal();assert.equal(g.target,null);recordExposure(g,hidden,g.player);g.reveal();assert.equal(g.target,hidden.id,'once it shows itself');
+});
