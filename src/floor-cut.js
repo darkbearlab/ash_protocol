@@ -23,6 +23,13 @@ export function darkBeat(p,begin=false){let at=0;const beats=begin?BEGIN_BEATS:D
 export const cutArrived=(ms,cut)=>!cut?.held&&['recover','fade-in','done'].includes(cutPhase(ms,cut).name);
 
 const hash=(a,b)=>{let h=Math.imul(a+1|0,374761393)^Math.imul(b+7|0,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
+// The link bar's blocks are separate systems coming up on their own time (user 2026-12-22): each turns green at its own moment,
+// in a shuffled order that differs per cut (`seed`), and some show amber first. 0 waiting, 1 amber, 2 linked; all linked by the end.
+export const LINK_BLOCKS=14,AMBER_SHARE=.4;
+export function linkBlocks(q,seed=0){
+  const n=LINK_BLOCKS,order=Array.from({length:n},(_,i)=>i).sort((a,b)=>hash(a,seed)-hash(b,seed));
+  const out=Array(n);order.forEach((i,rank)=>{const up=.06+.86*(rank+hash(i,seed+31))/n,amber=hash(i,seed+57)<AMBER_SHARE?.18+hash(i,seed+83)*.22:0;out[i]=q>=up?2:q>=up-amber?1:0;});return out;
+}
 const smooth=p=>p*p*(3-2*p),shared=new Map();
 function sheet(name,w,h){let c=shared.get(name);if(!c){c=document.createElement('canvas');shared.set(name,c);}if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.fresh=true;}return c;}
 export function copyOf(canvas,name='floor-cut-old'){const c=sheet(name,canvas.width,canvas.height),x=c.getContext('2d');x.globalCompositeOperation='copy';x.drawImage(canvas,0,0);return c;}
@@ -83,13 +90,13 @@ function words(c,cut,p,W,H,dpr){
   const say=(text,y,size,color,weight=600)=>{c.font=`${weight} ${size*u}px 'IBM Plex Mono','Noto Sans TC',monospace`;c.fillStyle=color;c.fillText(text,cx,y,W-40*u);};
   // Words with running dots: the words are centred on their own and stay put, the dots hang off their right edge.
   const waiting=(text,n,y,size,color,weight)=>{say(text,y,size,color,weight);const right=cx+Math.min(W-40*u,c.measureText(text).width)/2;c.textAlign='left';c.fillText('.'.repeat(n),right,y);c.textAlign='center';};
-  // The link bar: fills in blocks while reconnecting, full once online.
-  const bar=(share,color)=>{const n=14,on=Math.round(share*n),w=9*u,gap=2*u,left=cx-(n*(w+gap)-gap)/2;for(let i=0;i<n;i++){c.fillStyle=i<on?color:'#8ff0cd2a';c.fillRect(left+i*(w+gap),cy+18*u,w,4*u);}};
+  // The link bar: one block per system, lit as linkBlocks says; all lit once online.
+  const bar=(share,color)=>{const w=9*u,gap=2*u,left=cx-(LINK_BLOCKS*(w+gap)-gap)/2;linkBlocks(share,Math.floor(cut.start||0)).forEach((v,i)=>{c.fillStyle=['#8ff0cd2a','#ffc45c',color][v];c.fillRect(left+i*(w+gap),cy+18*u,w,4*u);});};
   const rules=(half,gap,color)=>{c.fillStyle=color;c.fillRect(cx-half*u,cy-gap*u,half*2*u,u);c.fillRect(cx-half*u,cy+gap*u,half*2*u,u);};
   c.globalAlpha=seen;
   if(name==='lost'){say(L.lost,cy,17,'#ff9a86');rules(70,19,'#ff9a8655');}
-  else if(name==='again'){waiting(L.again,1+Math.floor(q*3)%3,cy-4*u,15,'#8fc9b4',500);bar(Math.min(1,q*1.12),'#6fcfae');}
-  else if(name==='link'){say(L.link,cy-17*u,17,'#a9d9c6');waiting(L.wait,1+Math.floor(q*6)%3,cy+4*u,12,'#7fb5a1',500);c.translate(0,8*u);bar(Math.min(1,q*1.08),'#6fcfae');c.translate(0,-8*u);}
+  else if(name==='again'){waiting(L.again,1+Math.floor(q*3)%3,cy-4*u,15,'#8fc9b4',500);bar(q,'#6fcfae');}
+  else if(name==='link'){say(L.link,cy-17*u,17,'#a9d9c6');waiting(L.wait,1+Math.floor(q*6)%3,cy+4*u,12,'#7fb5a1',500);c.translate(0,8*u);bar(q,'#6fcfae');c.translate(0,-8*u);}
   else if(name==='up'){say(L.up,cy-13*u,20,'#a8ffdf');c.globalAlpha=Math.max(0,Math.min(1,(q-.28)*6));say(L.all,cy+10*u,14,'#dffcf0',500);}
   else if(name==='online'){say(L.online,cy-4*u,19,'#a8ffdf');bar(1,'#a8ffdf');}
   else{

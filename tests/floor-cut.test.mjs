@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {BEGIN_BEATS,DARK_BEATS,FLOOR_CUT,cutArrived,cutPhase,darkBeat} from '../src/floor-cut.js';
+import {BEGIN_BEATS,DARK_BEATS,FLOOR_CUT,cutArrived,cutPhase,darkBeat,linkBlocks} from '../src/floor-cut.js';
 import {sourceFamily} from './helpers/source.mjs';
 
 // 3.243.0 (user): between floors the signal cuts out and comes back on the new floor.
@@ -30,4 +30,14 @@ test('the turn is saved before the cut, arrival waits behind it, and nothing can
   assert.ok(act.includes("startFloorCut(floorBefore,()=>{if(steps.length)present();else notifyLatest();update();});return success;"));
   assert.ok(act.includes('if(playback||floorCut||'));assert.ok(source.includes('calmCut=()=>renderer.reduceMotion||!renderer.glitchEnabled'));
   assert.ok(renderer.includes('if(cut&&!cutArrived(ms,cut)){paintCut(this.canvas,cut,ms,this.dpr);return;}'),'the new floor is not drawn early');
+});
+// 3.246.0 (user): the link bar's blocks come up in a shuffled order, some amber first.
+test('the link blocks light one by one out of order, some through amber, and all are linked by the end',()=>{
+  const orders=new Set();let amber=0,blocks=0;
+  for(let seed=0;seed<200;seed++){
+    const done=[],wait=new Set();let last=linkBlocks(0,seed);assert.ok(last.every(v=>v<2));
+    for(let q=0;q<=1;q+=.002){const now=linkBlocks(q,seed);now.forEach((v,i)=>{assert.ok(v>=last[i],'never goes back');if(v===1)wait.add(i);if(v===2&&last[i]<2)done.push(i);});last=now;}
+    assert.ok(linkBlocks(.95,seed).every(v=>v===2));assert.equal(new Set(done).size,14);orders.add(done.join());amber+=wait.size;blocks+=14;
+  }
+  assert.equal(orders.size,200);assert.ok(amber/blocks>.25&&amber/blocks<.5,'some, not most');
 });
