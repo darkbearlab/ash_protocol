@@ -36,13 +36,32 @@ NOTE = {
 N, SIZE = 64, 2048
 # --finer (first round: 4 of 18 kept the canvas's 2x2 blocks and came back almost unchanged): say so outright
 FINER = '--finer' in sys.argv
+# 3.235.0 review (user): 「定點炮台重設計」「那是灰色的狗 變成猩猩了」. For these, image 1 gives only the colours and the
+# footprint; the note says what to draw, and replaces the keep-the-same-silhouette line.
+REDESIGN = {
+    'turret': 'Redesign this unit: a FIXED automated sentry gun emplacement bolted to the floor, seen from above at three-quarter view: '
+              'an armoured low base plate with bolts, a rotating turret housing on it, a gun barrel (or twin barrels) pointing down toward the viewer, '
+              'a sensor eye or camera, ammo box and cables. Sturdy, mechanical and clearly a stationary turret. There are NO legs, NO feet, NO tripod: '
+              'the turret housing sits directly on a wide flat armoured base plate that you draw in the empty lower part of the image. '
+              'Same dark military olive and grey colours as image 1, same size inside the image. ',
+    'pet': 'Redraw this unit as what it is: a GREY DOG, a loyal companion hound (like a grey wolfdog or weimaraner), on four legs facing the viewer, '
+           'head up, ears up, tail visible, a collar. It is a dog, NOT an ape, NOT a gorilla, NOT a monkey, not standing on two legs. '
+           'Same grey colours as image 1, same size inside the image. ',
+}
 
 def cell(name):
     i = ATLAS_ORDER.index(name)
     return Image.open(ATLAS).convert('RGBA').crop((i % 4 * 32, i // 4 * 32, i % 4 * 32 + 32, i // 4 * 32 + 32))
 
+# Canvas rows cleared to green before the repaint: the turret's tripod legs (rows 20+ of its 32px cell), which the model
+# otherwise keeps however the prompt asks (user: 「定點炮台重設計」).
+CLEAR_BELOW = {'turret': 20}
+
 def canvas(name):
-    im = cell(name); bg = Image.new('RGBA', im.size, (0, 255, 0, 255)); bg.alpha_composite(im)
+    im = cell(name)
+    if name in CLEAR_BELOW:
+        im = im.copy(); im.paste((0, 0, 0, 0), (0, CLEAR_BELOW[name], im.width, im.height))
+    bg = Image.new('RGBA', im.size, (0, 255, 0, 255)); bg.alpha_composite(im)
     out = io.BytesIO(); bg.convert('RGB').resize((N, N), Image.NEAREST).resize((SIZE, SIZE), Image.NEAREST).save(out, 'PNG'); return out.getvalue()
 
 def prompt(name):
@@ -58,7 +77,7 @@ def prompt(name):
         f"Image 1 is a low-resolution pixel-art {SUBJECT(name)} sprite for a top-down tactical game, enlarged onto a {N}x{N} grid of {block}-pixel blocks on flat pure green. "
         f"Repaint it in place as a {N}x{N} pixel-art sprite of the SAME {'character' if human else 'subject'} with more detail: every art pixel is one solid {block}x{block} block on this {N}x{N} grid "
         "(no block split, nothing drawn between blocks, same image size and position). "
-        + keep + detail + "but keep it chunky pixel art for a small game unit: "
+        + (REDESIGN[name] if name in REDESIGN else keep) + detail + "but keep it chunky pixel art for a small game unit: "
         "a bold continuous near-black outline 1 block thick, large clear shapes with clear light and dark planes, no single-pixel noise, no muddy shading. "
         + NOTE.get(name, '') + finer + view
         + "No anti-aliasing, no gradients, no dithering, no glow, no shadow, no text. "
