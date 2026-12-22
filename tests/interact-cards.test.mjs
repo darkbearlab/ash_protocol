@@ -31,3 +31,16 @@ test('interact opens the cards rather than a menu, and pressing it again, Escape
   assert.ok(source.includes("if(!choosing&&renderer.choices)hideChoices();"),'whatever changes the mode puts them away');
   assert.ok(source.includes("if(renderer.mode==='interact')cancelAim();"));assert.ok(source.includes("if(renderer.mode==='interact'){chooseAt(pos);return;}"));
 });
+
+// 3.245.0 (user): the cards name the thing, with no compass side and no 「開」; the beam already shows where it is.
+test('labels: the container, the door and what using it does, the weapon by name, the terminal with what is left',async()=>{
+  const {t}=await import('../src/i18n.js'),{Game}=await import('../src/engine.js'),{makeBarrier}=await import('../src/barriers.js');
+  const g=new Game(5,[],0,'soldier','onyx');g.grid=g.grid.map(r=>r.map(()=>1));g.barriers=[];g.props=[];g.items=[];g.enemies=[];Object.assign(g.player,{x:10,y:10});g.reveal();
+  const door=makeBarrier('door',{x:10,y:10},{x:11,y:10},'d');g.barriers=[door];
+  assert.equal(g.doorAction(door),'開門');door.open=true;assert.equal(g.doorAction(door),'關門');
+  Object.assign(door,{open:false,locked:true});assert.equal(g.doorAction(door),'門（被鎖住）');assert.equal(t('game.doorKeycard'),'開門（鑰匙卡）');
+  assert.equal(t('controller.act.terminal',{v:60}),'終端（剩餘 60）');
+  g.barriers=[];g.items=[{type:'weapon',slot:1,x:11,y:10},{type:'weapon',slot:2,x:9,y:10},{type:'weapon',slot:3,x:14,y:10},{type:'ammo',x:10,y:11,amount:3}];
+  assert.deepEqual(g.groundWeapons.map(o=>o.slot),[1,2],'every weapon in reach, nothing else');
+  const source=sourceFamily('controller');assert.ok(source.includes('label:containerName(c)')&&source.includes('label:view.doorAction(b)')&&source.includes('label:view.weaponAt(o.slot).name'));
+});

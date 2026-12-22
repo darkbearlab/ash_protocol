@@ -126,7 +126,8 @@ export class Game {
   holdsPoint(e){return holdsPoint(this,e);}
   get bossAlive(){return this.enemies.some(e=>isBossClass(e)&&e.hp>0);}
   get nearbyTerminal(){return this.props.find(o=>o.type==='terminal'&&!o.used&&this.canTouch(o));}
-  get groundWeapon(){return this.items.find(o=>o.type==='weapon'&&this.canTouch(o));}
+  get groundWeapons(){return this.items.filter(o=>o.type==='weapon'&&this.canTouch(o));}
+  get groundWeapon(){return this.groundWeapons[0];}
   get cover(){if(activeTrait(this.player,'no_cover'))return [];return [...this.props.filter(o=>o.type==='cover'&&o.hp>0&&distance(o,this.player)===1),...adjacentWalls(this.grid,this.player),...this.barriers.filter(b=>edgeAdjacent(b,this.player)&&edgeBlocks(b,'cover'))];}
   // Detection range (3.105.0, user request): a card may only be seen from close up, whatever the light or the line of
   // sight. It is per card so each unit can set its own — the loitering munition uses its own hook range, so it shows
@@ -158,7 +159,9 @@ export class Game {
     return edgeCells(b).some(q=>(b.axis==='x'?p.x===q.x&&Math.abs(p.y-q.y)===1:p.y===q.y&&Math.abs(p.x-q.x)===1)&&this.passable(q.x,q.y)&&this.canCross(p,q));
   }
   get nearbyDoors(){return this.barriers.filter(b=>this.canOperateDoor(b));}
-  doorLabel(b){const dx=b.x-this.player.x,dy=b.y-this.player.y;return t('game.doorLabel',{side:t(`dir.${(dx>0?'e':dx<0?'w':'')+(dy>0?'s':dy<0?'n':'')||'none'}`),action:t(b.locked?(lockedReason(this,b)?'game.doorLocked':'game.doorKeycard'):b.open?'game.doorClose':'game.doorOpen')});}
+  // What using it does (3.245.0: the interact card shows only this; the light already points at the door).
+  doorAction(b){return t(b.locked?(lockedReason(this,b)?'game.doorLocked':'game.doorKeycard'):b.open?'game.doorClose':'game.doorOpen');}
+  doorLabel(b){const dx=b.x-this.player.x,dy=b.y-this.player.y;return t('game.doorLabel',{side:t(`dir.${(dx>0?'e':dx<0?'w':'')+(dy>0?'s':dy<0?'n':'')||'none'}`),action:this.doorAction(b)});}
   setDoor(b,open){
     if(!b||b.type!=='door'||b.hp<=0||b.locked&&open)return false;   // 3.146.0: a locked vault door opens only with the keycard
     if(b.open===open)return true;b.open=open;
