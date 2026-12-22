@@ -200,7 +200,7 @@ let commsBefore=null,commsMemory=null,dutyOverride=null;
 renderer.isPaused=()=>orientationBlocked;
 renderer.frameRate=frameRate(read('ash-frame-rate'));
 // 3.236.0: idle frame rate (src/frame-rate.js). Any input counts, on the field or on the page's buttons.
-renderer.isBusy=()=>Boolean(playback||replay||floorCut);
+renderer.isBusy=()=>Boolean(playback||replay||floorCut&&!floorCut.held);
 for(const type of ['pointerdown','pointermove','pointerup','keydown','wheel'])addEventListener(type,()=>renderer.wake(),{capture:true,passive:true});
 renderer.smokeQuality=smokeQuality(read('ash-smoke-quality'));   // 3.202.0 (user): layered smoke by default, the pre-stacked one to save power
 // The title and every menu opened from it sit on an opaque backdrop, so the battlefield behind them is not drawn.
@@ -225,19 +225,26 @@ const sayLine=(cue,detail={})=>renderer.addEffects([playerCalloutEvent(cue,detai
 // The floor transition (3.243.0, src/floor-cut.js). The turn is resolved and saved; the HUD, the floor's message and
 // whatever else the arrival brings up (`arrive`) wait until the signal is back. Any press ends it at once.
 let floorCut=null;
+const floorLines=()=>({floor:t('floorCut.floor',{floor:isEndless(game)?depthLabel(game.floor):game.floor}),name:floorInfo(game.floor).name});
+const calmCut=()=>renderer.reduceMotion||!renderer.glitchEnabled;
 function startFloorCut(from,arrive){
   renderer.targetUI.dirty=true;
-  floorCut=renderer.cut={start:performance.now(),old:copyOf(renderer.canvas),dir:game.floor<from?-1:1,calm:renderer.reduceMotion||!renderer.glitchEnabled,arrive,
-    lines:{lost:t('floorCut.lost'),again:t('floorCut.again'),online:t('floorCut.online'),floor:t('floorCut.floor',{floor:isEndless(game)?depthLabel(game.floor):game.floor}),name:floorInfo(game.floor).name}};
+  floorCut=renderer.cut={start:performance.now(),old:copyOf(renderer.canvas),dir:game.floor<from?-1:1,calm:calmCut(),arrive,lines:{lost:t('floorCut.lost'),again:t('floorCut.again'),online:t('floorCut.online'),...floorLines()}};
 }
+// A mission begins in the dark behind its briefing; the link comes up when the briefing closes.
+function startMissionCut(arrive){
+  renderer.targetUI.dirty=true;
+  floorCut=renderer.cut={start:0,held:true,begin:true,dir:1,calm:calmCut(),arrive,lines:{link:t('floorCut.link'),wait:t('floorCut.wait'),up:t('floorCut.up'),all:t('floorCut.all'),...floorLines()}};
+}
+$('#modal').addEventListener('close',()=>{if(floorCut?.held&&!$('#modal').open){floorCut.held=false;floorCut.start=performance.now();}});
 function floorCutTick(){
-  if(!floorCut)return;const ms=performance.now()-floorCut.start;
-  if(cutArrived(ms,floorCut.calm)&&floorCut.arrive){const {arrive}=floorCut;floorCut.arrive=null;arrive();}
-  if(cutPhase(ms,floorCut.calm).name==='done')endFloorCut();
+  if(!floorCut||floorCut.held)return;const ms=performance.now()-floorCut.start;
+  if(cutArrived(ms,floorCut)&&floorCut.arrive){const {arrive}=floorCut;floorCut.arrive=null;arrive();}
+  if(cutPhase(ms,floorCut).name==='done')endFloorCut();
 }
 function endFloorCut(){if(!floorCut)return;const {arrive}=floorCut;floorCut=renderer.cut=null;renderer.targetUI.dirty=true;arrive?.();}
 for(const type of ['pointerdown','keydown'])document.addEventListener(type,e=>{
-  if(!floorCut)return;e.preventDefault();e.stopPropagation();if(type==='pointerdown')swallowClicksUntil=performance.now()+400;
+  if(!floorCut||floorCut.held)return;e.preventDefault();e.stopPropagation();if(type==='pointerdown')swallowClicksUntil=performance.now()+400;
   if(performance.now()-floorCut.start>FLOOR_CUT.guardMs&&!e.repeat)endFloorCut();   // the press that took the elevator does not skip it
 },true);
 function act(type,arg) {
@@ -347,7 +354,7 @@ function startSimulation(options){
   if(options.mode==='arcade'&&!availableCharacters(profile()).includes(options.character||'soldier')){notify(t('controller.classLocked'));return;}
   let next;try{next=startKillhouse(options);}catch(error){notify(error.message,{danger:true});return;}
   if(!isSimulation(game))simulationReturn={game,entered,resumable};
-  game=next;entered=true;playback=null;renderer.game=game;renderer.camera={x:game.player.x,y:game.player.y};renderer.effects=[];renderer.callouts.clear();resetKia();cancelAim();lastStatus='playing';previousFloor=game.floor;$('#modal').close();update();
+  floorCut=renderer.cut=null;game=next;entered=true;playback=null;renderer.game=game;renderer.camera={x:game.player.x,y:game.player.y};renderer.effects=[];renderer.callouts.clear();resetKia();cancelAim();lastStatus='playing';previousFloor=game.floor;$('#modal').close();update();
 }
 function exitSimulation(){
   if(!isSimulation(game))return;
@@ -364,7 +371,7 @@ function newRankedGame(character){
   if(beginRun(()=>{const g=startRankedCampaign(ticket,{character,portrait,duty:TEST_MODE?dutyOverride:undefined});trackRun(g,rankedParams(ticket.spec,g));return g;}))spendRankedTicket();
 }
 // The run in play is settled as abandoned, the one start() makes takes its place and its briefing opens.
-function beginRun(start){if(game.status==='playing'&&(entered||resumable)){const ranked=isRankedRun(game);try{abandonRun(game);}catch(error){backupError(error);return false;}if(ranked){persistRunLog(game);settleRankedRun(game);}}let next;try{next=start();}catch(error){notify(error.message,{danger:true});return false;}entered=true;resumable=false;game=next;dutyOverride=null;commsMemory=null;commsBefore=null;playback=null;renderer.game=game;renderer.camera={x:game.player.x,y:game.player.y};renderer.effects=[];renderer.callouts.clear();resetKia();cancelAim();lastStatus='playing';previousFloor=game.floor;$('#modal').close();update();floorToast();showBriefing();return true;}
+function beginRun(start){if(game.status==='playing'&&(entered||resumable)){const ranked=isRankedRun(game);try{abandonRun(game);}catch(error){backupError(error);return false;}if(ranked){persistRunLog(game);settleRankedRun(game);}}let next;try{next=start();}catch(error){notify(error.message,{danger:true});return false;}entered=true;resumable=false;game=next;dutyOverride=null;commsMemory=null;commsBefore=null;playback=null;renderer.game=game;renderer.camera={x:game.player.x,y:game.player.y};renderer.effects=[];renderer.callouts.clear();resetKia();cancelAim();lastStatus='playing';previousFloor=game.floor;$('#modal').close();update();startMissionCut(()=>{floorToast();update();});showBriefing();return true;}
 // A finished ranked run goes into the queue, the queue is sent, and the result screen's line follows (src/ranked-client.js).
 let rankedRetry=0;
 async function sendRanked(){

@@ -6,17 +6,20 @@
 // signal interference switched off it is a plain fade through dark (`calm`).
 // What the dark says, one after another, and for how long (user: 「Reconnecting → Online → 樓層名」, a beat each).
 export const DARK_BEATS=Object.freeze([['lost',260],['again',380],['online',260],['place',440]]);
-const darkMs=DARK_BEATS.reduce((n,[,ms])=>n+ms,0);
+// A mission's first floor (user 2026-12-22: 「Establishing control, stand by → Established. All systems online. → 樓層名」):
+// there is no picture to lose, so it starts in the dark. It waits there (`held`) behind the briefing until that closes.
+export const BEGIN_BEATS=Object.freeze([['link',980],['up',760],['place',480]]);
+const lengthOf=beats=>beats.reduce((n,[,ms])=>n+ms,0),darkMs=lengthOf(DARK_BEATS),beginMs=lengthOf(BEGIN_BEATS);
 export const FLOOR_CUT=Object.freeze({breakMs:340,collapseMs:170,darkMs,recoverMs:560,calmOutMs:180,calmDarkMs:darkMs,calmInMs:240,guardMs:250,bands:18});
-export function cutPhase(ms,calm=false){
-  const T=FLOOR_CUT,steps=calm?[['fade-out',T.calmOutMs],['dark',T.calmDarkMs],['fade-in',T.calmInMs]]:[['break',T.breakMs],['collapse',T.collapseMs],['dark',T.darkMs],['recover',T.recoverMs]];
+export function cutPhase(ms,{calm=false,begin=false}={}){
+  const T=FLOOR_CUT,steps=begin?[['dark',beginMs],calm?['fade-in',T.calmInMs]:['recover',T.recoverMs]]:calm?[['fade-out',T.calmOutMs],['dark',T.calmDarkMs],['fade-in',T.calmInMs]]:[['break',T.breakMs],['collapse',T.collapseMs],['dark',T.darkMs],['recover',T.recoverMs]];
   let at=0;for(const [name,length] of steps){if(ms<at+length)return {name,p:Math.max(0,(ms-at)/length)};at+=length;}
   return {name:'done',p:1};
 }
 // Which beat the dark is on at `p` (0-1 through it), and how far into it.
-export function darkBeat(p){let at=0;const ms=p*darkMs;for(const [name,length] of DARK_BEATS){if(ms<at+length)return {name,q:(ms-at)/length};at+=length;}return {name:'place',q:1};}
+export function darkBeat(p,begin=false){let at=0;const beats=begin?BEGIN_BEATS:DARK_BEATS,ms=p*lengthOf(beats);for(const [name,length] of beats){if(ms<at+length)return {name,q:(ms-at)/length};at+=length;}return {name:'place',q:1};}
 // From here on the new floor may show (the HUD too): the dark is over.
-export const cutArrived=(ms,calm=false)=>['recover','fade-in','done'].includes(cutPhase(ms,calm).name);
+export const cutArrived=(ms,cut)=>!cut?.held&&['recover','fade-in','done'].includes(cutPhase(ms,cut).name);
 
 const hash=(a,b)=>{let h=Math.imul(a+1|0,374761393)^Math.imul(b+7|0,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296;};
 const smooth=p=>p*p*(3-2*p),shared=new Map();
@@ -46,7 +49,7 @@ function torn(c,src,W,H,{roll=0,tear=0,split=0,alpha=1,step=0,shown=()=>true}){
 // Paints one frame onto the battlefield canvas. `cut` is {old,dir,calm,lines}: the floor being left, 1 going down and -1 going
 // up, and the words shown in the dark. In the last phase the canvas already holds the new floor. dpr: canvas pixels per CSS pixel.
 export function paintCut(canvas,cut,ms,dpr=2){
-  const {name,p}=cutPhase(ms,cut.calm),c=canvas.getContext('2d'),W=canvas.width,H=canvas.height,step=Math.floor(ms/60);
+  const {name,p}=cut.held?{name:'dark',p:0}:cutPhase(ms,cut),c=canvas.getContext('2d'),W=canvas.width,H=canvas.height,step=Math.floor(ms/60);
   if(name==='done'||!W||!H)return;
   const ground=()=>{c.globalAlpha=1;c.fillStyle='#05090a';c.fillRect(0,0,W,H);};
   c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
@@ -63,7 +66,7 @@ export function paintCut(canvas,cut,ms,dpr=2){
     c.globalAlpha=Math.min(1,p*2.2)*(p>.85?(1-p)/.15:1);c.fillStyle=g;c.fillRect((W-w)/2,H/2-26*dpr,w,52*dpr);c.fillStyle='#eafff6';c.fillRect((W-w)/2,H/2-dpr,w,2*dpr);
   }else if(name==='dark'){
     ground();if(!cut.calm){grain(c,W,H,.1,step,0,H,dpr);const y=((ms*.22*-cut.dir*dpr)%H+H)%H;c.globalAlpha=.05;c.fillStyle='#bfe9d8';c.fillRect(0,y,W,34*dpr);scanlines(c,W,H,.35,dpr);}
-    words(c,cut,p,W,H,dpr);
+    if(!cut.held)words(c,cut,p,W,H,dpr);
   }else if(name==='recover'){
     // Bands lock in one after another, from the side the new floor lies on; the rest is still static.
     const fresh=copyOf(canvas,'floor-cut-new'),q=1-p,n=FLOOR_CUT.bands,late=i=>(cut.dir>0?i/n:1-i/n)*.45+hash(i,77)*.3;
@@ -74,7 +77,7 @@ export function paintCut(canvas,cut,ms,dpr=2){
   c.restore();
 }
 function words(c,cut,p,W,H,dpr){
-  const {name,q}=darkBeat(p),L=cut.lines,u=dpr,cx=W/2,cy=H/2,seen=Math.min(1,q*8);
+  const {name,q}=darkBeat(p,cut.begin),L=cut.lines,u=dpr,cx=W/2,cy=H/2,seen=Math.min(1,q*8);
   c.textAlign='center';c.textBaseline='middle';
   const say=(text,y,size,color,weight=600)=>{c.font=`${weight} ${size*u}px 'IBM Plex Mono','Noto Sans TC',monospace`;c.fillStyle=color;c.fillText(text,cx,y,W-40*u);};
   // The link bar: fills in blocks while reconnecting, full once online.
@@ -83,6 +86,8 @@ function words(c,cut,p,W,H,dpr){
   c.globalAlpha=seen;
   if(name==='lost'){say(L.lost,cy,17,'#ff9a86');rules(70,19,'#ff9a8655');}
   else if(name==='again'){say(L.again+'.'.repeat(1+Math.floor(q*3)%3),cy-4*u,15,'#8fc9b4',500);bar(Math.min(1,q*1.12),'#6fcfae');}
+  else if(name==='link'){say(L.link,cy-17*u,17,'#a9d9c6');say(L.wait+'.'.repeat(1+Math.floor(q*6)%3),cy+4*u,12,'#7fb5a1',500);c.translate(0,8*u);bar(Math.min(1,q*1.08),'#6fcfae');c.translate(0,-8*u);}
+  else if(name==='up'){say(L.up,cy-13*u,20,'#a8ffdf');c.globalAlpha=Math.max(0,Math.min(1,(q-.28)*6));say(L.all,cy+10*u,14,'#dffcf0',500);}
   else if(name==='online'){say(L.online,cy-4*u,19,'#a8ffdf');bar(1,'#a8ffdf');}
   else{
     // The floor's name opens between two lines, and stays until the picture comes.

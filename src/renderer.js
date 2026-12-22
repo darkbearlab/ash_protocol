@@ -186,7 +186,7 @@ export class Renderer {
   draw(time) {
     // 3.243.0: between floors (src/floor-cut.js) the old picture is painted instead, then the new floor through static.
     const cut=this.cut,ms=cut?performance.now()-cut.start:0;
-    if(cut&&!cutArrived(ms,cut.calm)){paintCut(this.canvas,cut,ms,this.dpr);return;}
+    if(cut&&!cutArrived(ms,cut)){paintCut(this.canvas,cut,ms,this.dpr);return;}
     this.drawField(time);
     if(cut)paintCut(this.canvas,cut,ms,this.dpr);
   }

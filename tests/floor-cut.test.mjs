@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DARK_BEATS,FLOOR_CUT,cutArrived,cutPhase,darkBeat} from '../src/floor-cut.js';
+import {BEGIN_BEATS,DARK_BEATS,FLOOR_CUT,cutArrived,cutPhase,darkBeat} from '../src/floor-cut.js';
 import {sourceFamily} from './helpers/source.mjs';
 
 // 3.243.0 (user): between floors the signal cuts out and comes back on the new floor.
@@ -14,14 +14,20 @@ test('the dark says lost, reconnecting, online, then the floor, each long enough
   const seen=[];for(let p=0;p<1;p+=.002){const {name,q}=darkBeat(p);assert.ok(q>=0&&q<=1);if(seen.at(-1)!==name)seen.push(name);}
   assert.deepEqual(seen,['lost','again','online','place']);assert.ok(DARK_BEATS.every(([,ms])=>ms>=240));assert.equal(DARK_BEATS.reduce((a,b)=>b[1]>a[1]?b:a)[0],'place');
 });
+test('a mission starts in the dark, held behind its briefing: establishing, established, the floor, then the picture',()=>{
+  const seen=[];for(let p=0;p<1;p+=.002){const {name}=darkBeat(p,true);if(seen.at(-1)!==name)seen.push(name);}assert.deepEqual(seen,['link','up','place']);
+  const dark=BEGIN_BEATS.reduce((n,[,ms])=>n+ms,0);assert.equal(cutPhase(0,{begin:true}).name,'dark');assert.equal(cutPhase(dark,{begin:true}).name,'recover');assert.equal(cutPhase(dark,{begin:true,calm:true}).name,'fade-in');
+  assert.equal(cutArrived(1e9,{begin:true,held:true}),false,'however long the briefing is read');
+  const source=sourceFamily('controller');assert.ok(source.includes('startMissionCut(()=>{floorToast();update();});showBriefing();'));assert.ok(source.includes("if(floorCut?.held&&!$('#modal').open){floorCut.held=false;"));
+});
 test('reduced motion and interference off get a plain fade with no tearing or static',()=>{
-  const names=new Set();for(let ms=0;ms<3000;ms+=5)names.add(cutPhase(ms,true).name);
-  assert.deepEqual([...names],['fade-out','dark','fade-in','done']);assert.equal(cutArrived(FLOOR_CUT.calmOutMs+FLOOR_CUT.calmDarkMs,true),true);
+  const names=new Set();for(let ms=0;ms<3000;ms+=5)names.add(cutPhase(ms,{calm:true}).name);
+  assert.deepEqual([...names],['fade-out','dark','fade-in','done']);assert.equal(cutArrived(FLOOR_CUT.calmOutMs+FLOOR_CUT.calmDarkMs,{calm:true}),true);
 });
 test('the turn is saved before the cut, arrival waits behind it, and nothing can be done until it ends',()=>{
   const source=sourceFamily('controller'),renderer=sourceFamily('renderer'),act=source.slice(source.indexOf('function act(type,arg) {'));
   assert.ok(act.indexOf('persist();')<act.indexOf('startFloorCut(floorBefore'));
   assert.ok(act.includes("startFloorCut(floorBefore,()=>{if(steps.length)present();else notifyLatest();update();});return success;"));
-  assert.ok(act.includes('if(playback||floorCut||'));assert.ok(source.includes('calm:renderer.reduceMotion||!renderer.glitchEnabled'));
-  assert.ok(renderer.includes('if(cut&&!cutArrived(ms,cut.calm)){paintCut(this.canvas,cut,ms,this.dpr);return;}'),'the new floor is not drawn early');
+  assert.ok(act.includes('if(playback||floorCut||'));assert.ok(source.includes('calmCut=()=>renderer.reduceMotion||!renderer.glitchEnabled'));
+  assert.ok(renderer.includes('if(cut&&!cutArrived(ms,cut)){paintCut(this.canvas,cut,ms,this.dpr);return;}'),'the new floor is not drawn early');
 });
