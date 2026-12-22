@@ -194,6 +194,9 @@ $('#modal-content').addEventListener('toggle',e=>{
 let commsBefore=null,commsMemory=null,dutyOverride=null;
 renderer.isPaused=()=>orientationBlocked;
 renderer.frameRate=frameRate(read('ash-frame-rate'));
+// 3.236.0: idle frame rate (src/frame-rate.js). Any input counts, on the field or on the page's buttons.
+renderer.isBusy=()=>Boolean(playback||replay);
+for(const type of ['pointerdown','pointermove','pointerup','keydown','wheel'])addEventListener(type,()=>renderer.wake(),{capture:true,passive:true});
 renderer.smokeQuality=smokeQuality(read('ash-smoke-quality'));   // 3.202.0 (user): layered smoke by default, the pre-stacked one to save power
 // The title and every menu opened from it sit on an opaque backdrop, so the battlefield behind them is not drawn.
 renderer.isCovered=()=>$('#modal').open&&$('#modal').matches('.title,.standalone,.outro');

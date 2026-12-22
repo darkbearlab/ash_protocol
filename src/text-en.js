@@ -2175,7 +2175,7 @@ export default Object.freeze({
  "settings.grit":"Sound effects pick up a little random pitch drift, pops and static; the music gets a videotape wobble.",
  "settings.opacity":"0% fully transparent, 100% opaque.",
  "settings.retarget":"If your target is out of range, lock the nearest one you can hit.",
- "settings.fps":"Redraws per second. Lower saves battery.",
+ "settings.fps":"Redraws per second. Lower saves battery. Drops by itself while the field is still.",
  "settings.brightness":"Screen brightness.",
  "settings.vhs":"VHS look: scan lines, noise, vignette, rolling band.",
  "settings.smokeLabel":"Smoke: {v}",

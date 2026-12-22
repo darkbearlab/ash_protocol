@@ -2,7 +2,7 @@ import {LOOT_ATLAS} from './loot-icons.js';
 import {mapStyleAtlases} from './map-styles.js';
 import {shakeOffset,liveImpulses} from './screen-shake.js';
 import './signal-glitch.js';   // load order only (3.206.3 split)
-import {FRAME_RATE_DEFAULT,frameDue,nextDue} from './frame-rate.js';
+import {FRAME_RATE_DEFAULT,activeRate,frameDue,nextDue,wakeLast} from './frame-rate.js';
 import './terminal.js';   // load order only (3.206.3 split)
 import './lines.js';   // load order only (3.206.3 split)
 import './affix-ui.js';   // load order only (3.206.3 split)
@@ -34,7 +34,7 @@ export {ITEM_COLORS,ITEM_SYMBOLS,ITEM_SCALE,itemScale} from './renderer-map.js';
 import {RendererActors} from './renderer-actors.js';
 import {RendererClouds} from './renderer-clouds.js';
 import {RendererTelegraphs} from './renderer-telegraphs.js';
-import {RendererEffects} from './renderer-effects.js';
+import {EXTRACTION_BEAM,RendererEffects} from './renderer-effects.js';
 export {EXTRACTION_BEAM} from './renderer-effects.js';
 
 // Orthographic board: world +x = screen right, world +y = screen down.
@@ -87,8 +87,10 @@ export class Renderer {
   // full-page menu while the hidden battlefield is not drawn at all.
   frame(t) {
     const tick=t-(this.lastTick??t);this.lastTick=t;
+    const rate=activeRate(this.frameRate,this.moving(),t-(this.inputAt??0));
+    if(rate>(this.rate??rate)){this.due=t;this.last=wakeLast(this.last,t,rate);}this.rate=rate;   // 3.236.0: out of idle, draw now
     if(!frameDue(t,this.due??t,tick)){requestAnimationFrame(v=>this.frame(v));return;}
-    this.due=nextDue(this.due??t,t,this.frameRate);
+    this.due=nextDue(this.due??t,t,rate);
     const dt=Math.min((t-this.last)/1000,.1);this.last=t;
     // 3.174.0: `pace` (the killed-in-action scene, src/kia.js) slows or stops the world's clock — effects, playback and
     // all — while the camera keeps real time, so it can push in during the freeze. 3.204.0: a boss scene's pace may also
@@ -96,6 +98,14 @@ export class Renderer {
     if(!document.hidden&&!this.isPaused?.()){const pace=this.pace?.(),world=dt*1000*(pace?pace.scale:1);this.kiaZoom=pace?pace.zoom:1;this.sceneFocus=pace?.focus?{x:pace.focus.x,y:pace.focus.y,blend:pace.blend??1}:null;this.time+=world;this.onFrame?.(world);this.updateCamera(dt*1000);if(!this.isCovered?.()){this.shift=this.shakes.length?shakeOffset(this.shakes=liveImpulses(this.shakes,this.time),this.time):null;this.draw(this.time);if(this.glitchEnabled)this.glitchFrame();this.placeTargetCard();}}
     requestAnimationFrame(v=>this.frame(v));
   }
+  // 3.236.0: is anything on the field in motion? Read every tick, so it only looks at lists that already exist. What only
+  // pulses in place (telegraphs, lamps, vents, smoke) does not count. Anything new that moves on the clock belongs here.
+  moving(){
+    const now=this.time,z=this.zoomState,x=this.extraction,live=g=>now-g.start<g.duration;
+    return Boolean(this.isBusy?.()||this.pace||this.effects.length||this.shakes.length||this.gore.length||this.rangeFlash||z&&z.tile!==z.goal
+      ||x&&now-x.start<=EXTRACTION_BEAM.total||this.callouts?.items.some(i=>now<i.expires)||this.glitches.some(live)||[...this.objectGlitches.values()].some(live));
+  }
+  wake(){this.inputAt=performance.now();}
   // The frame is recomputed every frame; only the zoom eases (src/camera.js). A new run, a new floor or a resized board
   // starts from the exact framing instead of easing across it.
   updateCamera(dt){

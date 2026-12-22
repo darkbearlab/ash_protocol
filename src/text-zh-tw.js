@@ -2176,7 +2176,7 @@ export default Object.freeze({
  "settings.grit":"音效隨機帶一點音高偏移、爆音與靜電，配樂加上錄影帶抖音。",
  "settings.opacity":"0% 完全透明，100% 不透明。",
  "settings.retarget":"鎖定的敵人不在射程內時，改鎖定射程內打得到、離你最近的敵人。",
- "settings.fps":"畫面每秒更新的次數。降低畫面更新頻率可以節省裝置的耗電。",
+ "settings.fps":"畫面每秒更新的次數。降低畫面更新頻率可以節省裝置的耗電。戰場靜止時會自動降低。",
  "settings.brightness":"畫面的亮度。",
  "settings.vhs":"VHS 風格濾鏡，顯示掃描線、雜訊、暗角與緩慢捲動的訊號帶效果。",
  "settings.smokeLabel":"煙霧：{v}",
