@@ -82,7 +82,7 @@ node tools/text-play.mjs verify runs/rebel-1.json     # 從頭重播，逐步比
   - `replace <地上槽> <背包槽>` 交換武器。
 - **互動**
   - `open [id]` 開箱；`door <id>` 開關門；`obj <id>` 回收機密。
-  - `buy <品項> [抵價id=數量…]` 終端購買。
+  - `buy <品項>` 終端購買；`recycle <id=數量…>` 終端回收成廢料。
   - `down` 搭電梯；`perk <id>` 選強化；`recover` 回收識別資料；`learn <id>` 學習資料。
 - **職業**（德魯伊、工程師）
   - `class`：獵獸的燃料與四條成長線、工坊的生產序列、藍圖、部署上限、可修理的機體。

@@ -52,7 +52,7 @@
 3.206.3 起三個大檔依主題拆成「入口＋主題檔」（行為不變）。找東西先看主題檔；舊規格裡寫 `src/game.js`、`src/renderer.js`、`src/controller.js` 的，指的是整組檔案。
 
 - **Game（`game.js` 與 `game-*.js`）、Renderer（`renderer.js` 與 `renderer-*.js`）**：入口保留類別、建構子與核心；主題檔各是一個類別（`GameActions`、`RendererMap`……），入口用 `src/mixin.js` 的 `mixin()` 把方法、getter 與 static 抄到真正的類別上（不可列舉，和 class 語法一樣；同名重複定義會丟錯）。所以 `this`、`Game.restore`、`Renderer.prototype.x.call(...)` 照舊；新方法放進對應主題檔的類別即可。
-- **controller（`controller.js` 與 `controller-*.js`）**：主題檔只有宣告（函式、常數、自己擁有的狀態），不在載入時碰 DOM 或設定；`controller.js` 保留整局的狀態、所有事件監聽、啟動時要跑的程式與測試模式的掛勾，在檔尾一次匯出主題檔要用的東西。匯入的變數是唯讀的：主題檔要改 `controller.js` 的狀態就呼叫它匯出的 `setX()`（例如 `setTitleFlow`、`setDeployDraft`），反過來 `controller.js` 改主題檔的狀態也一樣（`setTerminalDraft`、`setCourseWaiting`）。
+- **controller（`controller.js` 與 `controller-*.js`）**：主題檔只有宣告（函式、常數、自己擁有的狀態），不在載入時碰 DOM 或設定；`controller.js` 保留整局的狀態、所有事件監聽、啟動時要跑的程式與測試模式的掛勾，在檔尾一次匯出主題檔要用的東西。匯入的變數是唯讀的：主題檔要改 `controller.js` 的狀態就呼叫它匯出的 `setX()`（例如 `setTitleFlow`、`setDeployDraft`），反過來 `controller.js` 改主題檔的狀態也一樣（`setCourseWaiting`）。
 - 入口裡標著 `// load order only (3.206.3 split)` 的空 import 保留原本的模組載入順序（有些模組載入時會登錄東西），不要刪。
 - 三組檔案的原始碼檢查（測試讀原始碼的部分）用 `tests/helpers/source.mjs` 的 `sourceFamily(name)` 讀整組。
 

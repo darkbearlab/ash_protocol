@@ -279,10 +279,10 @@ function terminalRows(g){
  const t=g.nearbyTerminal;if(!t)return ['附近沒有可用的補給終端。'];
  const p=g.player,offers=['heal','med','ammo',...AMMO_IDS,'grenade','smoke','emp','stun',...Object.keys(TERMINAL_ITEMS).filter(id=>TERMINAL_ITEMS[id].sold!==false),...p.owned.map(slot=>`upgrade:${slot}`)].filter(o=>terminalSells(t,o));
  const label=o=>o==='heal'?`治療 ${TERMINAL_TUNING.healAmount}`:o==='med'?'醫療包':o==='ammo'?`綜合彈藥包(${Object.entries(TERMINAL_PACK).map(([k,v])=>`${AMMUNITION[k]?.name||k}${v}`).join(' ')})`:TERMINAL_AMMO[o]?`${AMMUNITION[o].name} ${TERMINAL_AMMO[o].amount} 發`:GRENADES[o]?GRENADES[o].name:o==='grenade'?GRENADES.frag.name:TERMINAL_ITEMS[o]?PREPARED_CATALOG.item[o]?.name||o:o.startsWith('upgrade:')?`改裝 ${g.weaponAt(Number(o.slice(8))).name}（+5 傷害）`:o;
- const rows=[`${terminalName(t)} ${t.id}：剩餘額度 ${terminalRemaining(t)}，你有廢料 ${p.scrap||0}。一次買一項，耗 1 回合；抵價物以 60% 計價，不足用廢料補，多的作廢。`];
+ const rows=[`${terminalName(t)} ${t.id}：剩餘額度 ${terminalRemaining(t)}，你有廢料 ${p.scrap||0}。一次買一項，耗 1 回合；回收一批耗 1 回合，不佔額度。`];
  for(const o of offers){const reason=offerReason(g,o);rows.push(`  buy ${o}：${label(o)} 價格 ${terminalCost(o,g)}${reason?` ✗ ${reason}`:''}`);}
  const holdings=tradeHoldings(g).filter(r=>r.held>0);
- if(holdings.length)rows.push('可抵價（buy <品項> <抵價id>=<數量> ...；數量以單位計）：',...holdings.map(r=>`  ${r.id}：${r.name} 每${r.unit} 抵 ${r.value}，最多 ${r.max}${r.reason?` ✗ ${r.reason}`:''}`));
+ if(holdings.length)rows.push('可回收（recycle <id>=<數量> ...；數量以單位計）：',...holdings.map(r=>`  ${r.id}：${r.name} 每${r.unit} 換 ${r.value} 廢料，最多 ${r.max}${r.reason?` ✗ ${r.reason}`:''}`));
  return rows;
 }
 const HELP=`指令（用 ; 分隔可一次下多個；遇到新敵人、受傷、被拒絕、升級、換層時會自動停下）：
@@ -294,7 +294,7 @@ const HELP=`指令（用 ; 分隔可一次下多個；遇到新敵人、受傷�
      bump <背包槽|none>（撞上敵人時用哪一把近戰武器，不耗回合；none＝背包裡第一把）
 背包  prep <grenade|item|skill> <id|none>（預備，換配件耗 1 回合）· swap/take/salvage/scrapgun/replace（見下）
      take <地上槽> · salvage <背包槽>（拆背包武器）· scrapgun <地上槽>（就地拆）· replace <地上槽> <背包槽>
-互動  open [id] · door <id> · obj <id> · buy <品項> [抵價id=數量 ...] · down（電梯）· perk <id> · recover
+互動  open [id] · door <id> · obj <id> · buy <品項> · recycle <id=數量 ...> · down（電梯）· perk <id> · recover
      learn <學習資料 id>（背包裡的學習資料，不耗回合；id 看 inv）
 職業  class（獵獸與工坊面板）· pet <X,Y|@>（指揮獵獸，需先 prep skill pet_command）· feed <飼料 id|weapon <槽>>
      build <藍圖> [投擲物] [武器槽] · deploy <序列> <X,Y> · repair <機體 id>
@@ -429,8 +429,11 @@ function command(file,log,g,text,report){
   case 'door':{const b=g.nearbyDoors.find(b=>b.id===arg)||(g.nearbyDoors.length===1&&!arg?g.nearbyDoors[0]:null);if(!b)fail('附近沒有這扇門。');const ok=act('door',{id:b.id,open:!b.open});return report(`${b.open?'開門':'關門'}：${ok?'完成':'被拒絕'}`,!ok);}
   case 'obj':{const ok=act('recoverObjective',need(arg,'obj 需要 id。'));return report(`回收機密：${ok?'完成':'被拒絕'}`,!ok);}
   case 'buy':{
-   const trade={};for(const pair of rest.slice(1)){const [id,count]=pair.split('=');trade[id]=Number(count);}
-   const ok=act('terminal',{buy:need(arg,'buy 需要品項。'),trade});return report(`終端購買 ${arg}：${ok?'完成':'被拒絕'}`,!ok);
+   const ok=act('terminal',need(arg,'buy 需要品項。'));return report(`終端購買 ${arg}：${ok?'完成':'被拒絕'}`,!ok);
+  }
+  case 'recycle':{
+   const sell={};for(const pair of rest){const [id,count]=pair.split('=');sell[id]=Number(count??1);}
+   const ok=act('terminal',{sell});return report(`終端回收：${ok?'完成':'被拒絕'}`,!ok);
   }
   case 'down':{const floor=g.floor,ok=act('interact');return report(ok?(g.floor!==floor?`進入第 ${g.floor} 層`:`電梯：${g.status}`):'電梯：被拒絕',true);}
   case 'pet':{const ok=act('commandPet',where(need(arg,'pet 需要目的地（點自己＝召回）。')));return report(`指揮獵獸：${ok?'完成':'被拒絕（需要預備 pet_command 技能，目的地要在已探索的 6 格內）'}`,!ok);}

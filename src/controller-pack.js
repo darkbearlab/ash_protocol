@@ -18,7 +18,7 @@ import {bandLabel,weaponBand} from './range-band.js';
 import {actorStat,clampHit} from './actor-stats.js';
 import {ammoName,magazineLabel,salvageValue} from './weapons.js';
 import {pelletChance} from './shotgun.js';
-import {TERMINAL_PACK,TERMINAL_TUNING,offerReason,terminalCost,terminalDeal,terminalName,terminalRemaining,terminalSells,tradeHoldings} from './terminal.js';
+import {TERMINAL_PACK,TERMINAL_TUNING,offerReason,recycleDeal,terminalDeal,terminalName,terminalRemaining,terminalSells,tradeHoldings} from './terminal.js';
 import {CAPPED_ITEMS,PREPARED_CATALOG,PREPARED_CATEGORIES,preparedOptions} from './prepared.js';
 import {GRENADES,grenadeTotal} from './throwables.js';
 import {TERMINAL_ITEMS,distance,itemUseReason} from './engine.js';
@@ -125,9 +125,9 @@ export function showWeaponComparison(take,against=game.player.weapon){
   const rows=[[t('controller.cmp.close'),close(against),close(take)],[t('controller.cmp.single'),single(against,a),single(take,b)],[t('controller.cmp.rounds'),old.burstRange!==undefined?t('controller.cmp.burstBands'):old.burst||1,next.burstRange!==undefined?t('controller.cmp.burstBands'):next.burst||1],[t('controller.cmp.hitStill'),aimed(old,false),aimed(next,false)],[t('controller.cmp.hitMoving'),aimed(old,true),aimed(next,true)],[t('controller.cmp.ammoPerShot'),old.shotCost||1,next.shotCost||1],[t('controller.cmp.range'),old.range,next.range],[t('controller.cmp.magazine'),magazineLabel(old,p.ammo[against]),magazineLabel(next,p.ammo[take])],[t('controller.cmp.ammoType'),ammoName(old),ammoName(next)],[t('controller.cmp.pierce'),pierce(old),pierce(next)],[t('controller.cmp.upgrade'),`+${p.upgrades[against]}`,`+${p.upgrades[take]}`]];
   modal(`<div class="eyebrow">WEAPON COMPARISON</div><h2>${next.name}</h2><p>${next.affixText}<br>${next.desc}</p><p>${t('controller.cmp.against',{oldName:old.name,v:against===p.weapon?t('controller.cmp.equipped'):t('controller.cmp.spare')})}<br>${old.affixText}</p><div class="pack-actions">${p.owned.map(slot=>`<button data-compare="${take}" data-against="${slot}" ${slot===against?'disabled':''}>${game.weaponAt(slot).name} +${p.upgrades[slot]} · ${magazineLabel(game.weaponAt(slot),p.ammo[slot])}</button>`).join('')}<button data-salvage-ground="${take}">${t('controller.pack.salvageHere',{v:20+(p.upgrades[take]||0)*10})}</button>${p.owned.length<game.weaponCapacity?`<button class="primary" data-take="${take}">${t('controller.cmp.take')}</button>`:''}</div><table class="weapon-comparison"><thead><tr><th>${t('controller.cmp.stat')}</th><th>${t('controller.cmp.held')}</th><th>${t('controller.cmp.ground')}</th></tr></thead><tbody>${rows.map(([label,left,right])=>`<tr><th>${label}</th><td>${left}</td><td>${right}</td></tr>`).join('')}</tbody></table><p>${t('controller.cmp.note')}</p>${old.locked?t('controller.cmp.boundNote'):`<p>${t('controller.cmp.swapNote',{oldName:old.name,v:against===p.weapon?t('controller.cmp.equipNew'):t('controller.cmp.keepCurrent')})}</p><button class="modal-button" data-replace="${take}" data-leave="${against}">${t('controller.cmp.swap')}</button>`}<button class="modal-button secondary" data-modal="bag">${t('controller.backToPack')}</button>`,true);
 }
-// Supply terminal (3.120.0 economy, src/terminal.js): a list of offers, then a payment step where the player picks what
-// goes into the value pool; scrap covers the rest. Every price, reason and value comes from the rules module.
-export let terminalDraft=null;
+// Supply terminal (src/terminal.js), two tabs since 3.247.0 (user): buy with scrap, one tap an item; recycle what you
+// carry into scrap, in batches. Every price, reason and value comes from the rules module.
+export let terminalDraft=null,terminalTab='buy';
 const TRADE_GROUPS={ammo:t('controller.trade.ammo'),throw:t('controller.trade.throw'),item:t('controller.trade.item'),wear:t('controller.trade.wear'),weapon:t('controller.trade.weapon'),learning:t('controller.trade.learning')};
 function terminalOfferGroups(){
   const p=game.player;
@@ -139,32 +139,33 @@ function terminalOfferGroups(){
     {name:t('controller.shop.upgrades'),rows:p.owned.map(slot=>{const w=game.weaponAt(slot),level=p.upgrades[slot]||0;return {id:`upgrade:${slot}`,title:`${w.name} +${Math.min(level+1,TERMINAL_TUNING.upgradeMax)}`,detail:`${t('controller.shop.upgradeDetail',{level,v:slot===p.weapon?t('controller.shop.inHand'):''})}`};})},
   ].map(group=>({...group,rows:group.rows.filter(row=>terminalSells(game.nearbyTerminal,row.id))})).filter(group=>group.rows.length);   // 3.135.0: this kind's offers only
 }
-function terminalAffordable(id){
-  const deal=terminalDeal(game,id,{});if(!deal.reason)return '';
-  const most=tradeHoldings(game).reduce((sum,row)=>sum+row.max*row.value,0);
-  return game.player.scrap+most<deal.price?t('controller.shop.cannotAfford'):'';
+const terminalTabs=()=>({buy:t('controller.shop.tabBuy'),recycle:t('controller.shop.tabRecycle')});
+function buyPanel(){
+  const p=game.player;
+  return `<p class="pack-hint">${t('controller.shop.intro')}</p>${terminalOfferGroups().map(group=>`<h3 class="pack-subhead">${group.name}</h3>${group.rows.map(row=>{const {price,reason:blocked}=terminalDeal(game,row.id),reason=offerReason(game,row.id)||(blocked?t('controller.shop.short',{v:price-p.scrap}):'');return `<button class="perk" data-terminal-buy="${row.id}" ${reason?'disabled':''}><strong>${row.title} · ${price}</strong><span>${reason||row.detail}</span></button>`;}).join('')}`).join('')}`;
 }
-export function showTerminal(){
+function recyclePanel(){
+  const rows=tradeHoldings(game).filter(row=>row.held>0),groups=Object.entries(TRADE_GROUPS).map(([group,name])=>[name,rows.filter(row=>row.group===group)]).filter(([,list])=>list.length);
+  if(!groups.length)return t('controller.recycle.nothing');
+  return `<p class="pack-hint">${t('controller.recycle.intro')}</p>${groups.map(([name,list])=>`<h3 class="pack-subhead">${name}</h3><div class="terminal-trades">${list.map(row=>`<div class="terminal-trade"><span><strong>${row.name}</strong><small>${t('controller.trade.row',{unit:row.unit,rowValue:row.value,held:row.held,v:row.reason?` · ${row.reason}`:''})}</small></span><span class="terminal-stepper"><button data-trade-step="${row.id}" data-step="-1" aria-label="${t('controller.trade.less',{rowName:row.name})}" disabled>−</button><b data-trade-count="${row.id}">0</b><button data-trade-step="${row.id}" data-step="1" aria-label="${t('controller.trade.more',{rowName:row.name})}" ${row.max?'':'disabled'}>${t('controller.trade.plus')}</button></span></div>`).join('')}</div>`).join('')}`;
+}
+export function showTerminal(tab='buy',message=''){
   const p=game.player,terminal=game.nearbyTerminal;terminalDraft=null;
   if(!terminal){notify(t('controller.shop.noTerminal'));return;}
-  modal(`<div class="eyebrow">SUPPLY TERMINAL</div><h2>${t('controller.shop.title',{v:terminalName(terminal)})}</h2><p>${t('controller.shop.creditLeft')} <strong>${terminalRemaining(terminal)} / ${TERMINAL_TUNING.credit}</strong> ${t('controller.shop.intro',{scrap:p.scrap})}</p>${terminalOfferGroups().map(group=>`<h3 class="pack-subhead">${group.name}</h3>${group.rows.map(row=>{const reason=offerReason(game,row.id)||terminalAffordable(row.id);return `<button class="perk" data-terminal-pick="${row.id}" ${reason?'disabled':''}><strong>${row.title} · ${terminalCost(row.id,game)}</strong><span>${reason||row.detail}</span></button>`;}).join('')}`).join('')}<button class="modal-button secondary" data-modal="close">${t('controller.backToFieldPlain')}</button>`);
+  const tabs=terminalTabs();terminalTab=Object.hasOwn(tabs,tab)?tab:'buy';if(terminalTab==='recycle')terminalDraft={sell:{}};
+  modal(`<div class="eyebrow">SUPPLY TERMINAL</div><h2>${terminalName(terminal)}</h2><div class="pack-resources"><span>${t('controller.pack.scrap')} <b>${p.scrap}</b></span><span>${t('controller.shop.creditLeft')} <b>${terminalRemaining(terminal)}/${TERMINAL_TUNING.credit}</b></span></div>
+    <div class="inventory-tabs settings-tabs" style="--tabs:2" role="tablist" aria-label="${terminalName(terminal)}">${Object.entries(tabs).map(([id,label])=>`<button id="terminal-tab-${id}" role="tab" aria-controls="terminal-panel" aria-selected="${id===terminalTab}" data-terminal-tab="${id}">${label}</button>`).join('')}</div>
+    ${message?`<p class="pack-message" role="status">${escapeHTML(message)}</p>`:''}
+    <section id="terminal-panel" role="tabpanel" aria-labelledby="terminal-tab-${terminalTab}">${terminalTab==='buy'?buyPanel():recyclePanel()}</section><div class="modal-footer">${terminalTab==='recycle'?'<p class="terminal-total" id="terminal-total" aria-live="polite"></p>':''}<button class="modal-button secondary" data-modal="close">${t('controller.backToFieldPlain')}</button>${terminalTab==='recycle'?`<button class="modal-button" id="terminal-confirm" data-terminal-confirm>${t('controller.recycle.confirm')}</button>`:''}</div>`);
+  refreshRecycle();
 }
-export function showTerminalDeal(buy){
-  const terminal=game.nearbyTerminal;if(!terminal||offerReason(game,buy)){showTerminal();return;}
-  terminalDraft={buy,trade:{}};
-  const title=terminalOfferGroups().flatMap(group=>group.rows).find(row=>row.id===buy)?.title||buy,price=terminalCost(buy,game),rows=tradeHoldings(game).filter(row=>row.held>0);
-  const groups=Object.entries(TRADE_GROUPS).map(([group,name])=>[name,rows.filter(row=>row.group===group)]).filter(([,list])=>list.length);
-  modal(`<div class="eyebrow">SUPPLY TERMINAL / PAYMENT</div><h2>${title} · ${price}</h2><p>${t('controller.pay.intro',{v:terminalRemaining(terminal),v2:terminalRemaining(terminal)-price})}</p>${groups.length?groups.map(([name,list])=>`<h3 class="pack-subhead">${name}</h3><div class="terminal-trades">${list.map(row=>`<div class="terminal-trade"><span><strong>${row.name}</strong><small>${t('controller.trade.row',{unit:row.unit,rowValue:row.value,held:row.held,v:row.reason?` · ${row.reason}`:''})}</small></span><span class="terminal-stepper"><button data-trade-step="${row.id}" data-step="-1" aria-label="${t('controller.trade.less',{rowName:row.name})}" disabled>−</button><b data-trade-count="${row.id}">0</b><button data-trade-step="${row.id}" data-step="1" aria-label="${t('controller.trade.more',{rowName:row.name})}" ${row.max?'':'disabled'}>${t('controller.trade.plus')}</button></span></div>`).join('')}</div>`).join(''):t('controller.pay.nothing')}<p class="terminal-total" id="terminal-total" aria-live="polite"></p><button class="modal-button" id="terminal-confirm" data-terminal-confirm>${t('controller.pay.confirm')}</button><button class="modal-button secondary" data-terminal-back>${t('controller.pay.back')}</button>`);
-  refreshTerminalDeal();
-}
-export function refreshTerminalDeal(){
+export function refreshRecycle(){
   if(!terminalDraft)return;
-  const {buy,trade}=terminalDraft,deal=terminalDeal(game,buy,trade),p=game.player,rows=new Map(tradeHoldings(game).map(row=>[row.id,row]));
-  for(const node of document.querySelectorAll('[data-trade-count]'))node.textContent=String(trade[node.dataset.tradeCount]||0);
-  for(const button of document.querySelectorAll('[data-trade-step]')){const id=button.dataset.tradeStep,count=trade[id]||0;button.disabled=button.dataset.step==='-1'?count<=0:count>=(rows.get(id)?.max||0);}
+  const {sell}=terminalDraft,deal=recycleDeal(game,sell),p=game.player,rows=new Map(tradeHoldings(game).map(row=>[row.id,row]));
+  for(const node of document.querySelectorAll('[data-trade-count]'))node.textContent=String(sell[node.dataset.tradeCount]||0);
+  for(const button of document.querySelectorAll('[data-trade-step]')){const id=button.dataset.tradeStep,count=sell[id]||0;button.disabled=button.dataset.step==='-1'?count<=0:count>=(rows.get(id)?.max||0);}
   const total=$('#terminal-total'),confirm=$('#terminal-confirm');
-  if(total)total.textContent=`${t('controller.pay.total',{pool:deal.pool,v:deal.waste?`${t('controller.pay.wasted',{waste:deal.waste})}`:'',scrap:deal.scrap,scrap2:p.scrap,v2:Math.min(deal.pool,deal.price)+deal.scrap,price:deal.price})}`;
-  if(confirm){confirm.disabled=Boolean(deal.reason);confirm.textContent=deal.reason||t('controller.pay.confirm');}
+  if(total)total.textContent=t('controller.recycle.total',{gain:deal.gain,scrap:p.scrap,after:p.scrap+deal.gain});
+  if(confirm){confirm.disabled=Boolean(deal.reason);confirm.textContent=deal.reason||t('controller.recycle.confirm');}
 }
 // Setters for the other controller modules (an imported binding is read-only).
-export function setTerminalDraft(value){terminalDraft=value;}

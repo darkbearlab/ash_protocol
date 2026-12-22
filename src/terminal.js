@@ -10,12 +10,12 @@ import {clearPoison} from './poison.js';
 import {PREPARED_CATALOG} from './prepared.js';
 
 // Supply terminal economy (3.120.0; user decisions of 2026-09-17, docs/ITEMS.md "終端經濟改版").
-// - Priced in scrap. A purchase is paid with scrap and/or things the player chooses to trade in; scrap covers what the
-//   trade-ins do not, and trade-in value beyond the price is lost (never change, never scrap).
-// - A terminal is no longer single use: it has a credit, spent by the price of what it hands out however that was paid.
-// - One transaction is one item and one turn.
-// - Trade-in values: what can be dismantled is worth its dismantle value (weapons, learning data); a medkit is worth 10,
-//   low on purpose because medkits pile up; armour plates cannot be traded; everything else is worth 60% of its price.
+// - Priced in scrap and paid in scrap. Things you carry are turned into scrap in a separate recycling step (3.247.0, user
+//   2026-12-22: players found trade-ins during payment confusing). Before that, trade-in value could never become scrap.
+// - A terminal is no longer single use: it has a credit, spent by the price of what it hands out. Recycling uses none.
+// - One purchase is one item and one turn; one recycling batch, however large, is one turn.
+// - Recycling values: what can be dismantled is worth its dismantle value (weapons, learning data); a medkit is worth 10,
+//   low on purpose because medkits pile up; armour plates cannot be recycled; everything else is worth 60% of its price.
 // - Weapon modifications are bought here, for any weapon in the pack, and nowhere else.
 export const TERMINAL_TUNING=Object.freeze({credit:60,tradeRate:.6,healPrice:15,healAmount:60,packPrice:15,medPrice:20,medTradeIn:10,upgradeBase:25,upgradeStep:15,upgradeMax:3});
 const T=TERMINAL_TUNING;
@@ -103,7 +103,7 @@ export function ammoLot(id){
 }
 export const tradeValue=cost=>Math.round(cost*T.tradeRate);
 
-// Everything the player could put into the value pool, with what one unit is worth and how many units they have.
+// Everything the player could recycle, with what one unit is worth and how many units they have.
 // `max` 0 with a `reason` is shown but cannot be chosen.
 export function tradeHoldings(g){
  const p=g.player,rows=[];
@@ -115,7 +115,7 @@ export function tradeHoldings(g){
   const held=p[entry.resource]||0;
   rows.push({id:`throw:${id}`,group:'throw',name:entry.name,unit:t('terminal.unitItem'),lot:1,value:tradeValue(entry.cost/entry.amount),held,max:held,reason:''});
  }
- rows.push({id:'med',group:'item',name:t('game.medkitName'),unit:t('terminal.unitItem'),lot:1,value:T.medTradeIn,held:p.meds||0,max:p.meds||0,reason:''});
+ rows.push({id:'med',group:'item',name:itemName('medkit'),unit:t('terminal.unitItem'),lot:1,value:T.medTradeIn,held:p.meds||0,max:p.meds||0,reason:''});
  for(const [id,offer] of Object.entries(TERMINAL_ITEMS)){
   if(offer.resource){const held=p[offer.resource]||0;rows.push({id:`item:${id}`,group:'item',name:itemName(id),unit:t('terminal.unitItem'),lot:1,value:tradeValue(offer.cost),held,max:held,reason:''});}
   else if(offer.wear&&!offer.noTrade){
@@ -133,29 +133,30 @@ export function tradeHoldings(g){
 }
 const itemName=id=>PREPARED_CATALOG.item[id]?.name||id;
 
-// The whole deal for one purchase: price, value of the chosen trade-ins, scrap still needed, value lost to overpaying.
-export function terminalDeal(g,buy,trade={}){
- const price=terminalCost(buy,g),reason=offerReason(g,buy),empty={price,pool:0,scrap:price??0,waste:0};
- if(reason)return {...empty,reason};
- if(!trade||typeof trade!=='object'||Array.isArray(trade))return {...empty,reason:t('terminal.tradeInvalid')};
- const rows=new Map(tradeHoldings(g).map(row=>[row.id,row]));
- let pool=0,weapons=0;
- for(const [id,count] of Object.entries(trade)){
-  const row=rows.get(id);
-  if(!row||!Number.isSafeInteger(count)||count<0)return {...empty,reason:t('terminal.tradeInvalid')};
-  if(!count)continue;
-  if(count>row.max)return {...empty,reason:row.reason?t('terminal.rowReason',{item:row.name,reason:row.reason}):t('terminal.rowShort',{item:row.name})};
-  if(row.group==='weapon'){weapons++;if(buy===`upgrade:${row.slot}`)return {...empty,reason:t('terminal.tradeUpgrading')};}
-  pool+=count*row.value;
- }
- if(weapons&&g.player.owned.length-weapons<1)return {...empty,reason:t('terminal.keepOneWeapon')};
- const scrap=Math.max(0,price-pool),waste=Math.max(0,pool-price);
- if(g.player.scrap<scrap)return {price,pool,scrap,waste,reason:pool?`${t('terminal.scrapShort',{v:scrap-g.player.scrap})}`:`${t('terminal.needScrap',{price})}`};
- return {price,pool,scrap,waste,reason:''};
+// One purchase: its price, and why it cannot be made (nothing if it can).
+export function terminalDeal(g,buy){
+ const price=terminalCost(buy,g),reason=offerReason(g,buy)||(g.player.scrap<price?t('terminal.needScrap',{price}):'');
+ return {price,reason};
 }
-// Accepts the pre-3.120.0 form too: a bare option id is a purchase paid in scrap alone.
-export const terminalRequest=arg=>typeof arg==='string'?{buy:arg,trade:{}}:{buy:arg?.buy,trade:arg?.trade??{}};
-export const terminalReason=(g,arg)=>{const {buy,trade}=terminalRequest(arg);return terminalDeal(g,buy,trade).reason;};
+// One recycling batch, {holding id: units}: the scrap it gives, and why it cannot be done.
+export function recycleDeal(g,sell){
+ if(!g.nearbyTerminal)return {gain:0,reason:t('terminal.noneNear')};
+ if(!sell||typeof sell!=='object'||Array.isArray(sell))return {gain:0,reason:t('terminal.tradeInvalid')};
+ const rows=new Map(tradeHoldings(g).map(row=>[row.id,row]));let gain=0,weapons=0;
+ for(const [id,count] of Object.entries(sell)){
+  const row=rows.get(id);
+  if(!row||!Number.isSafeInteger(count)||count<0)return {gain:0,reason:t('terminal.tradeInvalid')};
+  if(!count)continue;
+  if(count>row.max)return {gain:0,reason:row.reason?t('terminal.rowReason',{item:row.name,reason:row.reason}):t('terminal.rowShort',{item:row.name})};
+  if(row.group==='weapon')weapons++;
+  gain+=count*row.value;
+ }
+ if(!gain)return {gain,reason:t('terminal.nothingPicked')};
+ if(weapons&&g.player.owned.length-weapons<1)return {gain,reason:t('terminal.keepOneWeapon')};
+ return {gain,reason:''};
+}
+// The action's argument: an offer id buys it; {sell:{...}} recycles.
+export const terminalReason=(g,arg)=>(arg?.sell!==undefined?recycleDeal(g,arg.sell):terminalDeal(g,arg)).reason;
 
 function payWith(g,id,count){
  const p=g.player,[kind,key]=id.includes(':')?id.split(':'):[id,null];
@@ -184,18 +185,24 @@ function deliver(g,buy){
  if(TERMINAL_AMMO[buy]){g.receiveAmmo(buy,TERMINAL_AMMO[buy].amount);return `${AMMUNITION[buy].name} +${TERMINAL_AMMO[buy].amount}`;}
  const grenade=grenadeByItem(buy);g.receiveGrenade(grenade,GRENADES[grenade].amount);return `${GRENADES[grenade].name} +${GRENADES[grenade].amount}`;
 }
-export function useTerminal(g,arg){
- const {buy,trade}=terminalRequest(arg),terminal=g.nearbyTerminal,deal=terminalDeal(g,buy,trade);
- if(deal.reason)return g.fail(deal.reason);
- const p=g.player;
- // Weapons last, so a traded weapon's magazine lands after any ammunition that was traded away.
- const entries=Object.entries(trade).filter(([,count])=>count>0).sort(([a],[b])=>Number(a.startsWith('weapon:'))-Number(b.startsWith('weapon:')));
+function recycle(g,sell){
+ const deal=recycleDeal(g,sell);if(deal.reason)return g.fail(deal.reason);
+ const names=new Map(tradeHoldings(g).map(row=>[row.id,row.name]));
+ // Weapons last, so a recycled weapon's magazine lands after any ammunition that went in.
+ const entries=Object.entries(sell).filter(([,count])=>count>0).sort(([a],[b])=>Number(a.startsWith('weapon:'))-Number(b.startsWith('weapon:')));
  for(const [id,count] of entries)payWith(g,id,count);
- p.scrap-=deal.scrap;
+ g.player.scrap+=deal.gain;
+ g.log(t('terminal.recycled',{items:entries.map(([id])=>names.get(id)).join(t('common.listSeparator')),gain:deal.gain}));
+ return true;
+}
+export function useTerminal(g,arg){
+ if(arg?.sell!==undefined)return recycle(g,arg.sell);
+ const terminal=g.nearbyTerminal,deal=terminalDeal(g,arg);
+ if(deal.reason)return g.fail(deal.reason);
+ g.player.scrap-=deal.price;
  terminal.spent=(terminal.spent||0)+deal.price;
  const left=terminalRemaining(terminal);if(left<TERMINAL_MIN_PRICE)terminal.used=true;
- const got=deliver(g,buy);
- const paid=[deal.pool?`${t('terminal.tradeIn',{pool:deal.pool,v:deal.waste?`${t('terminal.wasted',{waste:deal.waste})}`:''})}`:'',deal.scrap?`${t('terminal.paidScrap',{scrap:deal.scrap})}`:''].filter(Boolean).join(t('common.listSeparator'))||t('terminal.free');
- g.log(t(terminal.used?'terminal.dealSpent':'terminal.deal',{got,paid,left:terminalRemaining(terminal)}));
+ const got=deliver(g,arg);
+ g.log(t(terminal.used?'terminal.dealSpent':'terminal.deal',{got,paid:t('terminal.paidScrap',{scrap:deal.price}),left:terminalRemaining(terminal)}));
  return true;
 }

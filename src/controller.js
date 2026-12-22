@@ -81,7 +81,7 @@ import {bossScene,bossSceneTick,closeCourseCard,courseCard,courseHolds,courseNex
 import {HOTKEY_RUN,cancelAim,centerCamera,chooseAt,cycleTarget,fireWeapon,grenade,interact,move,operatorReady,recoverCorpse,retarget,setAim,setBlindAim,setDroneAim,setPetAim,setSuppressAim,skill,startBlindAim,startDeploy,startThrowAim,toggleTargeting,useItem,zoomBy} from './controller-aim.js';
 import {MISSION_IDS,drawOperatorSprites,openRanked,putOffReports,rankedBoardReturn,refreshRankedBoard,refreshRankedResult,runIsLive,showDeployDifficulty,showDeployMission,showDeployOperator,showDeployment,showIntro,showKillhouseMenu,showRankedBoard,showRankedReport,spendRankedTicket,startQuick} from './controller-deploy.js';
 import {bestiary,buyUnlock,confirmUnlock,showBriefing,showHelp,showJournal,showLevelUp,showLog,showMap,showMission,showPerks,showResult,showUnlocks} from './controller-screens.js';
-import {INVENTORY_TABS,inventoryTab,refreshTerminalDeal,setTerminalDraft,showBlueprints,showInventory,showTerminal,showTerminalDeal,showWeaponComparison,showWorkshop,startDeployAim,terminalDraft} from './controller-pack.js';
+import {INVENTORY_TABS,inventoryTab,refreshRecycle,showBlueprints,showInventory,showTerminal,showWeaponComparison,showWorkshop,startDeployAim,terminalDraft,terminalTab} from './controller-pack.js';
 import {DECK_LAYOUTS,PAD_SIZES,applyBrightness,applyDeck,applyHotkeyHints,captureHotkey,downloadJSON,exportSave,pickDeckSlot,saveDeckLayout,saveHotkeys,settings,showDeckEditor,showHotkeys,showSettingsTab,sizeDeck} from './controller-settings.js';
 import {maxHpOf} from './drain.js';   // 3.228.0: 流逝 lowers the maximum in play
 
@@ -311,6 +311,8 @@ function modalAction(type,arg){close();act(type,arg);}
 // 3.143.0 (user, 2026-09-19): feeding the pet takes a turn but keeps you in the pack, on the same tab and with the
 // result on top, unless that turn leaves an enemy in view. A level-up, a room prompt or the result screen still takes over.
 function feedAction(arg){const tab=inventoryTab;close();const done=act('feedPet',arg);if(done&&stayInMenu())showInventory(tab,game.logs[0]?.text||'');}
+// 3.247.0: the terminal works the same way, while it still has credit.
+function terminalAction(arg){const tab=terminalTab;close();const done=act('terminal',arg);if(done&&stayInMenu()&&game.nearbyTerminal)showTerminal(tab,game.logs[0]?.text||'');}
 const stayInMenu=()=>entered&&game.status==='playing'&&!game.pendingPerks&&!$('#modal').open&&!game.visibleEnemies.some(e=>!isNoncombatant(e));
 
 // Deployment is a three-step flow. The draft carries the mission and seed
@@ -479,10 +481,10 @@ document.addEventListener('click',e=>{
   if(b.dataset.hotkeySlot){const [id,slot]=b.dataset.hotkeySlot.split(':');hotkeyCapture={id,slot:Number(slot)};showHotkeys();return;}
   if(b.dataset.hotkeyReset!==undefined){saveHotkeys(defaultBindings());showHotkeys(t('controller.keys.restored'));return;}
   if(b.dataset.hotkeyCancel!==undefined){hotkeyCapture=null;showHotkeys();return;}
-  if(b.dataset.terminalPick){showTerminalDeal(b.dataset.terminalPick);return;}
-  if(b.dataset.tradeStep&&terminalDraft){const id=b.dataset.tradeStep,max=tradeHoldings(game).find(row=>row.id===id)?.max||0,next=Math.max(0,Math.min(max,(terminalDraft.trade[id]||0)+Number(b.dataset.step)));if(next)terminalDraft.trade[id]=next;else delete terminalDraft.trade[id];refreshTerminalDeal();return;}
-  if(b.dataset.terminalConfirm!==undefined&&terminalDraft){const {buy,trade}=terminalDraft;setTerminalDraft(null);modalAction('terminal',{buy,trade});return;}
-  if(b.dataset.terminalBack!==undefined){showTerminal();return;}
+  if(b.dataset.terminalTab){showTerminal(b.dataset.terminalTab);$(`[data-terminal-tab="${terminalTab}"]`)?.focus({preventScroll:true});return;}
+  if(b.dataset.terminalBuy){terminalAction(b.dataset.terminalBuy);return;}
+  if(b.dataset.tradeStep&&terminalDraft){const id=b.dataset.tradeStep,max=tradeHoldings(game).find(row=>row.id===id)?.max||0,next=Math.max(0,Math.min(max,(terminalDraft.sell[id]||0)+Number(b.dataset.step)));if(next)terminalDraft.sell[id]=next;else delete terminalDraft.sell[id];refreshRecycle();return;}
+  if(b.dataset.terminalConfirm!==undefined&&terminalDraft){terminalAction({sell:terminalDraft.sell});return;}
   if(b.dataset.rankedDay!==undefined||b.dataset.rankedVersion){showRankedBoard({back:Number(b.dataset.rankedDay??b.dataset.rankedBack)||0,version:b.dataset.rankedVersion});return;}
   if(b.dataset.modal){switch(b.dataset.modal){
     case 'lastBattle':$('#modal').close();break;case 'enter':entered=true;$('#modal').close();update();floorToast();break;case 'intro':showIntro();break;case 'mission':showMission();break;case 'close':close();break;case 'bag':showInventory();break;case 'journal':showJournal();break;case 'bestiary':bestiary();break;case 'help':showHelp();break;case 'about':modal(aboutMarkup(),true);break;case 'log':showLog();break;
