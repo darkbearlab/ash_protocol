@@ -23,6 +23,9 @@ const HELPERS=`window.__shot={
  ring(x,y,r=.55){const R=this.R(),c=R.canvas.getBoundingClientRect(),a=R.project(x,y),t=R.tile*r;return {x:c.left+a.x-t,y:c.top+a.y-t,width:t*2,height:t*2};},
  bang(e){const R=this.R(),c=R.canvas.getBoundingClientRect(),a=R.project(e.x,e.y);return {x:c.left+a.x+R.tile*.38-11,y:c.top+a.y-9-17,width:22,height:24};},
  at(x,y,target=null){const g=this.g();Object.assign(g.player,{x,y});g.reveal();g.target=target;__ashSim.update();},
+ // 3.242.0: the interact cards up, the button still wearing its everyday name; and the clip holding the cards and these tiles.
+ ask(){document.querySelector('#interact').click();const b=document.querySelector('#interact');b.classList.remove('aiming');b.style.visibility='visible';for(const k of document.querySelectorAll('.choice-card kbd'))k.remove();b.querySelector('strong').textContent=document.querySelector('[data-i18n="controller.interact.label"]')?.textContent||(document.documentElement.lang==='en'?'Interact':'互動');},
+ asked(...t){return this.union(this.tiles(...t),...[...document.querySelectorAll('.choice-card:not(.cancel)')].map(e=>{const r=e.getBoundingClientRect();return {x:r.left-8,y:r.top-8,width:r.width+16,height:r.height+16};}));},
  enemy(id){return this.g().enemies.find(e=>e.id===id);},
  // A screen rectangle (CSS px) covering tiles x0..x1, y0..y1 inclusive, clipped to the battlefield.
  tiles(x0,y0,x1,y1){const R=this.R(),c=R.canvas.getBoundingClientRect(),t=R.tile,a=R.project(x0,y0),b=R.project(x1,y1);
@@ -42,8 +45,8 @@ const SCENES={
   [`${S}Object.assign(s.enemy('kh-guard-0'),{alert:true,x:7,y:6});s.at(7,3);`,`${C}return [s.el('#status-effects > :first-child',3)];`]],
   after:`Object.assign(__shot.enemy('kh-guard-0'),{x:19,y:20,alert:false});`},
  'cover-line':{stage:`${S}s.reset();R.zoom=1.6;s.at(6,2);`,clips:`${C}return [s.tiles(5,1,7,3)];`},
- door:{localized:true,stage:`${S}s.reset();R.zoom=1.3;g.barriers.find(b=>b.id==='edge-kh-compartment').open=false;s.at(12,5);`,clips:`${C}return [s.tiles(11,4,14,6),s.el('#interact',4)];`},
- box:{localized:true,stage:`${S}s.reset();R.zoom=1.3;g.barriers.find(b=>b.id==='edge-kh-compartment').open=true;s.at(14,3);`,clips:`${C}return [s.tiles(13,2,16,4),s.el('#interact',4)];`},
+ door:{localized:true,stage:`${S}s.reset();R.zoom=1.3;g.barriers.find(b=>b.id==='edge-kh-compartment').open=false;s.at(12,5);s.ask();`,clips:`${C}return [s.el('#interact',4),s.asked(11,4,14,6)];`},
+ box:{localized:true,stage:`${S}s.reset();R.zoom=1.3;g.barriers.find(b=>b.id==='edge-kh-compartment').open=true;s.at(14,3);s.ask();`,clips:`${C}return [s.el('#interact',4),s.asked(13,2,16,4)];`},
  'target-card':{localized:true,stage:`${S}s.reset();s.at(18,5,'kh-drone');`,clips:`${C}return [s.union(s.tiles(17,3,23,7),s.el('#target-card',6))];`},
  windup:{stage:`${S}s.reset();R.zoom=1.3;R.targetingEnabled=false;const d=s.enemy('kh-drone');s.at(19,5);Object.assign(d,{alert:true,charge:true,windup:1,aim:{x:19,y:5}});__ashSim.update();`,
   clips:`${C}const c=s.tiles(18,4,23,6);c.marks=[s.bang(s.enemy('kh-drone'))];return [c];`},
@@ -62,7 +65,7 @@ const SCENES={
   clips:`${C}return [s.tiles(5,10,11,16),s.el('[data-action="flashlight"]',4)];`},
  civilian:{stage:`${S}s.reset();R.zoom=1.2;const c=s.enemy('kh-civ');Object.assign(c,{x:9,y:20});s.at(5,19);g.enemyCallout(c,'telegraph',{action:'scream'});__ashSim.update();`,
   clips:`${C}const k=s.tiles(4,17,11,22);k.marks=[s.ring(9,20)];return [k];`},
- exit:{localized:true,stage:`${S}s.reset();R.zoom=1.3;for(const e of g.enemies)e.hp=0;s.at(23,21);`,clips:`${C}return [s.tiles(21,19,24,23),s.el('#interact',4)];`}
+ exit:{localized:true,stage:`${S}s.reset();R.zoom=1.3;for(const e of g.enemies)e.hp=0;s.at(23,21);s.ask();`,clips:`${C}return [s.el('#interact',4),s.asked(22,20,24,22)];`}
 };
 
 async function cdp(){

@@ -25,7 +25,8 @@ test('a card stands on its target\'s side, level with it, in the same order from
 });
 test('interact opens the cards rather than a menu, and pressing it again, Escape, another action or a tap elsewhere ends it',()=>{
   const source=sourceFamily('controller');
-  assert.ok(source.includes("if(options.length>1){showChoices(options);return;}"));assert.ok(!source.includes("modal(t('controller.interact.title')"));
+  assert.ok(source.includes("if(options.length)showChoices(options);"));assert.ok(!source.includes("modal(t('controller.interact.title')"));
+  assert.ok(!source.includes('options[0]'),'a lone target neither acts at once nor renames the button (3.242.0)');
   assert.ok(source.includes("export function interact(){if(renderer.mode==='interact'){cancelAim();return;}"));
   assert.ok(source.includes("if(!choosing&&renderer.choices)hideChoices();"),'whatever changes the mode puts them away');
   assert.ok(source.includes("if(renderer.mode==='interact')cancelAim();"));assert.ok(source.includes("if(renderer.mode==='interact'){chooseAt(pos);return;}"));
