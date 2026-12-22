@@ -237,7 +237,7 @@ const DOM_STEPS=[
  ['deploy-operator',`document.querySelector('input[name="mission"]').click();click('[data-modal="deployOperator"]');await wait(200);return H('#modal');`],
  ['deploy-difficulty',`document.querySelector('input[name="character"][value="soldier"]').click();click('[data-modal="deployDifficulty"]');await wait(200);return H('#modal');`],
  ['run-start',`click('[data-modal="new"]');await wait(600);return H('#modal')+H('.tactical-panel');`],
- ['run-hud',`for(let i=0;i<4&&document.querySelector('#modal').open;i++){click('#modal [data-modal="close"]')||click('#modal [data-modal="enter"]')||click('#modal button');await wait(250);}return H('.tactical-panel')+H('.control-deck')+H('#target-card')+H('#level');`],
+ ['run-hud',`for(let i=0;i<4&&document.querySelector('#modal').open;i++){click('#modal [data-modal="close"]')||click('#modal [data-modal="enter"]')||click('#modal button');await wait(250);}await picture();return H('.tactical-panel')+H('.control-deck')+H('#target-card')+H('#level');`],
  ['run-move',`const g=__ashSim.game,p=g.player;for(const [dx,dy] of [[1,0],[0,1],[-1,0],[0,-1]])if(g.passable(p.x+dx,p.y+dy)){__ashSim.act('move',[dx,dy]);break;}await settle();return H('.tactical-panel')+H('#field-messages');`],
  ['run-fire',`const g=__ashSim.game,p=g.player,e=g.enemies.find(e=>e.hp>0&&!e.boss);const spot=[[3,0],[-3,0],[0,3],[0,-3],[2,0],[-2,0],[0,2],[0,-2]].map(([dx,dy])=>({x:p.x+dx,y:p.y+dy})).find(q=>g.passable(q.x,q.y)&&!g.enemies.some(o=>o.hp>0&&o.x===q.x&&o.y===q.y)&&(Object.assign(e,q),g.reveal(),g.visibleEnemies.includes(e)));
    g.target=e.id;__ashSim.update();await wait(100);click('[data-action="fire"]');await settle();return H('.tactical-panel')+H('#target-card');`],
@@ -254,7 +254,7 @@ const DOM_STEPS=[
    const deal=document.querySelector('#modal [data-terminal-pick]');if(deal){deal.click();await wait(200);out+=H('#modal');}return out;`],
  ['comms-strip',`document.querySelector('#modal').close();await wait(100);__ashComms.say('QA 通訊測試');await wait(700);return H('.comms-layer');`],
  ['run-descend',`const g=__ashSim.game,x=g.exitPoint;const spot=[[0,1],[1,0],[0,-1],[-1,0],[0,0]].map(([dx,dy])=>({x:x.x+dx,y:x.y+dy})).find(q=>g.passable(q.x,q.y)&&!g.enemies.some(e=>e.hp>0&&e.x===q.x&&e.y===q.y));
-   Object.assign(g.player,spot);g.reveal();__ashSim.update();await wait(100);click('[data-action="interact"]');await wait(250);let out=H('#modal')+H('#choice-cards');const go=document.querySelector('[data-context="descend"]');if(go){go.click();await settle();}
+   Object.assign(g.player,spot);g.reveal();__ashSim.update();await wait(100);click('[data-action="interact"]');await wait(250);let out=H('#modal')+H('#choice-cards');const go=document.querySelector('[data-context="descend"]');if(go){go.click();await wait(100);await picture();await settle();}
    for(let i=0;i<3&&document.querySelector('#modal').open;i++){out+=H('#modal');click('#modal [data-modal="close"]')||click('#modal button');await wait(300);}return out+'floor '+__ashSim.game.floor+H('#level');`],
  ['boss-intro',`return await __rsBoss();`],
  ['operative-intro',`return 'operative';`],   // 3.207.0: a delisted operative's two-line intro (operativeIntro below)
@@ -266,6 +266,8 @@ const DOM_STEPS=[
 const DOM_HELPERS=`(async()=>{const {VERSION}=await import('./src/version.js');
  window.H=s=>{const e=document.querySelector(s);return e?e.outerHTML.split(VERSION).join('BUILD'):'(none '+s+')';};
  window.click=s=>{const e=document.querySelector(s);if(!e)return false;e.click();return true;};window.wait=ms=>new Promise(r=>setTimeout(r,ms));
+ // 3.243.0: no input lands while a mission or a floor is coming up (src/floor-cut.js).
+ window.picture=async()=>{for(let i=0;i<60&&__ashSim.renderer.cut;i++)await wait(100);await wait(150);};
  window.settle=async()=>{for(let i=0;i<60;i++){await wait(100);if(!document.querySelector('.control-deck button[disabled]')||i>30)break;}await wait(300);};
  window.__rsIntro=()=>{const b=document.querySelector('#modal [data-modal="intro"]');if(b)b.click();};
  // A screen opened the way its menu button opens it: a button with that data-modal, through the controller's click handler.
