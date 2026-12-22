@@ -58,6 +58,10 @@ import {AudioEngine,AUDIO_TUNING,volumePercent} from './audio.js';
 import {GRIT_LEVELS,gritLevel} from './audio-grit.js';
 import {frameRate,nextFrameRate} from './frame-rate.js';
 import {FRAME_TUNING} from './camera.js';
+import {FLOOR_CUT,copyOf,cutArrived,cutPhase} from './floor-cut.js';
+import {isEndless} from './endless.js';
+import {depthLabel} from './endless-ui.js';
+import {floorInfo} from './engine.js';
 import {normalizeKey,parseBindings,defaultBindings,keyLookup} from './hotkeys.js';
 import {eventSounds,actionSound} from './sound-cues.js';
 import {engagementHeard,freshCombat,stepCombat,musicTrack} from './music-state.js';
@@ -196,7 +200,7 @@ let commsBefore=null,commsMemory=null,dutyOverride=null;
 renderer.isPaused=()=>orientationBlocked;
 renderer.frameRate=frameRate(read('ash-frame-rate'));
 // 3.236.0: idle frame rate (src/frame-rate.js). Any input counts, on the field or on the page's buttons.
-renderer.isBusy=()=>Boolean(playback||replay);
+renderer.isBusy=()=>Boolean(playback||replay||floorCut);
 for(const type of ['pointerdown','pointermove','pointerup','keydown','wheel'])addEventListener(type,()=>renderer.wake(),{capture:true,passive:true});
 renderer.smokeQuality=smokeQuality(read('ash-smoke-quality'));   // 3.202.0 (user): layered smoke by default, the pre-stacked one to save power
 // The title and every menu opened from it sit on an opaque backdrop, so the battlefield behind them is not drawn.
@@ -211,20 +215,38 @@ function skipPlayback(){
 }
 const outroShade=document.createElement('div');outroShade.className='outro-shade';outroShade.setAttribute('aria-hidden','true');outroShade.style.transitionDuration=`${OUTRO_TUNING.darkMs}ms`;document.body.append(outroShade);
 renderer.onFrame=dt=>{
-  kiaTick();bossSceneTick();
+  kiaTick();bossSceneTick();floorCutTick();
   if(!playback)return;
   playback.advance(dt);
   if(playback.done)endPlayback();
 };
 // 3.163.0 (user decision): the operator's own line over their head — an invalid input, or a warning of the next one.
 const sayLine=(cue,detail={})=>renderer.addEffects([playerCalloutEvent(cue,detail)]);
+// The floor transition (3.243.0, src/floor-cut.js). The turn is resolved and saved; the HUD, the floor's message and
+// whatever else the arrival brings up (`arrive`) wait until the signal is back. Any press ends it at once.
+let floorCut=null;
+function startFloorCut(from,arrive){
+  renderer.targetUI.dirty=true;
+  floorCut=renderer.cut={start:performance.now(),old:copyOf(renderer.canvas),dir:game.floor<from?-1:1,calm:renderer.reduceMotion||!renderer.glitchEnabled,arrive,
+    lines:[t('floorCut.lost'),t('floorCut.again'),t('floorCut.place',{floor:isEndless(game)?depthLabel(game.floor):game.floor,name:floorInfo(game.floor).name})]};
+}
+function floorCutTick(){
+  if(!floorCut)return;const ms=performance.now()-floorCut.start;
+  if(cutArrived(ms,floorCut.calm)&&floorCut.arrive){const {arrive}=floorCut;floorCut.arrive=null;arrive();}
+  if(cutPhase(ms,floorCut.calm).name==='done')endFloorCut();
+}
+function endFloorCut(){if(!floorCut)return;const {arrive}=floorCut;floorCut=renderer.cut=null;renderer.targetUI.dirty=true;arrive?.();}
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,e=>{
+  if(!floorCut)return;e.preventDefault();e.stopPropagation();if(type==='pointerdown')swallowClicksUntil=performance.now()+400;
+  if(performance.now()-floorCut.start>FLOOR_CUT.guardMs&&!e.repeat)endFloorCut();   // the press that took the elevator does not skip it
+},true);
 function act(type,arg) {
   skipPlayback();
-  if(playback||orientationBlocked||!entered||$('#modal').open||courseHolds()||bossScene||performance.now()<lockUntil)return false;   // bossScene: 3.204.0
+  if(playback||floorCut||orientationBlocked||!entered||$('#modal').open||courseHolds()||bossScene||performance.now()<lockUntil)return false;   // bossScene: 3.204.0
   pointerStart=null;
   if(renderer.mode==='interact')cancelAim();   // 3.241.0: doing anything else puts the interact cards away
   commsBefore=commsSnapshot(game);
-  const oldLog=game.logs[0],{success,steps}=captureAction(game,()=>game.action(type,arg));
+  const floorBefore=game.floor,oldLog=game.logs[0],{success,steps}=captureAction(game,()=>game.action(type,arg));
   if(!success&&game.refusal)sayLine(game.refusal.cue,game.refusal.item?{item:game.refusal.item}:{});
   if(!success&&game.refusal?.cue==='out_of_range'){renderer.flashRange();retarget();}   // 3.165.0: where you could shoot from here
   if(success)retarget();
@@ -232,7 +254,7 @@ function act(type,arg) {
   if(success){
     // Persist the fully resolved turn before presenting any of its snapshots.
     lastActionLogs=freshLogs(oldLog);persist();lockUntil=performance.now()+120;const cue=actionSound(type==='usePrepared'?preparedEntry(game.player,arg.category)?.action:type);if(cue)audio.play(cue);noteCombat(false);
-    if(steps.length){
+    const present=()=>{
       renderer.effects=[];
       playback=new Playback(planPresentation(steps,{reduceMotion:renderer.reduceMotion}),event=>{
         renderer.game=event.state;renderer.addEffects(event.effects,playback.elapsed-event.time);
@@ -245,7 +267,12 @@ function act(type,arg) {
         if(navigator.vibrate&&event.effects.some(e=>e.type==='impact'||e.type==='blast'))navigator.vibrate(25);
       });
       playback.advance(0);
+    };
+    // 3.243.0: another floor comes up behind the signal cut; what happens on arrival (enemies calling out) waits for it.
+    if(game.floor!==floorBefore&&game.status==='playing'&&!replay&&!isSimulation(game)){
+      cancelAim();startFloorCut(floorBefore,()=>{if(steps.length)present();else notifyLatest();update();});return success;
     }
+    if(steps.length)present();
   }
   if(!playback&&game.logs[0]!==oldLog){lastActionLogs=freshLogs(oldLog);notifyLatest();}
   if(success||(type!=='grenade'&&type!=='launch'&&type!=='blindFire'&&type!=='deployCover'&&type!=='flare'&&type!=='rope'&&type!=='decoy'&&type!=='mine'&&type!=='glowstick'&&!(type==='usePrepared'&&arg?.category==='grenade')))cancelAim();update();return success;

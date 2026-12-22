@@ -41,7 +41,7 @@ let noticeTimer;
 // live in this row, so a message only borrows the space for a couple of seconds.
 const missionLine=view=>isSimulation(view)?simulationLabel(view):isEndless(view)?`${depthLabel(view.floor)} · ${missionDefinition(view).name}`
  :`${pad(view.floor)} / ${returning(view)?t('controller.returnPrefix'):''}${missionDefinition(view).name}${view.floor===missionDepth(view)?` ${missionProgress(view).done}/${missionProgress(view).total}`:''}`;
-function restNotice(){const view=renderer.game;if(!view)return;notice.textContent=missionLine(view);notice.classList.remove('danger');notice.classList.add('resting','show');logButton.textContent='';logButton.classList.remove('more');}
+function restNotice(){const view=renderer.game;if(!view||renderer.cut?.arrive)return;notice.textContent=missionLine(view);notice.classList.remove('danger');notice.classList.add('resting','show');logButton.textContent='';logButton.classList.remove('more');}
 // 3.193.0 (user): the loadout bar is pixel icons only (src/ui-icons.js); the aim and flashlight switches read on/off by
 // brightness (expansion.css). Tapping the status line unfolds the effects in words above the bar, over the edge of the
 // field, and a second tap folds them away (no dialog).

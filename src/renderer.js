@@ -23,6 +23,7 @@ import './kia-art.js';   // load order only (3.206.3 split)
 import {Splatter} from './gore-art.js';
 import {CorpseLayer} from './corpse-layer.js';
 import {THEMES} from './themes.js';
+import {cutArrived,paintCut} from './floor-cut.js';
 import {FRAME_TUNING,cameraFrame,cameraLean,knownBounds,leanStep,zoomStep} from './camera.js';
 import './muzzle-flash.js';   // load order only (3.206.3 split)
 import {CARD_INSET,cardNudge,choiceLayout,targetCardPlacement,actorObstacle} from './target-card.js';
@@ -160,10 +161,10 @@ export class Renderer {
     const ui=this.targetUI,g=this.game;if(this.choices)this.placeChoices();if(!ui)return;
     // 3.238.0: nothing it is placed by has changed since the last frame, so the card stays as it is. A change to the game
     // itself arrives as another state (playback), another turn or target, or `dirty` (the controller's update).
-    const cam=this.camera,sliding=this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel),now=[g,g.turn,g.target,Boolean(ui.card.hidden),Boolean(this.choices),this.w,this.h,this.tile,cam.x,cam.y,this.sprites.naturalWidth];
+    const cam=this.camera,sliding=this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel),now=[g,g.turn,g.target,Boolean(ui.card.hidden),Boolean(this.choices),Boolean(this.cut),this.w,this.h,this.tile,cam.x,cam.y,this.sprites.naturalWidth];
     if(!ui.dirty&&!sliding&&ui.last?.every((v,i)=>v===now[i]))return;ui.last=sliding?null:now;
     const target=g.targeted;if(target&&ui.empty){ui.empty=false;ui.dirty=true;}
-    if(!target||ui.card.hidden||this.choices){ui.empty=true;ui.dirty=false;ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
+    if(!target||ui.card.hidden||this.choices||this.cut){ui.empty=true;ui.dirty=false;ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
     const frame=[sliding?this.time:0,target.id,target.x,target.y,this.game.player.x,this.game.player.y,this.w,this.h,this.tile,this.camera.x,this.camera.y,this.sprites.naturalWidth,...this.game.visibleEnemies.flatMap(e=>[e.id,e.x,e.y])].join(',');
     if(!ui.dirty&&ui.frame===frame)return;ui.frame=frame;
     const compact=this.w<240;if(ui.compact!==compact){ui.card.classList.toggle('compact',compact);ui.compact=compact;ui.dirty=true;}
@@ -183,6 +184,13 @@ export class Renderer {
   // (renderer-telegraphs.js), the effects in flight (renderer-effects.js), the walls over all of it (renderer-map.js),
   // the extraction beam, and the overlays on top (renderer-effects.js).
   draw(time) {
+    // 3.243.0: between floors (src/floor-cut.js) the old picture is painted instead, then the new floor through static.
+    const cut=this.cut,ms=cut?performance.now()-cut.start:0;
+    if(cut&&!cutArrived(ms,cut.calm)){paintCut(this.canvas,cut,ms,this.dpr);return;}
+    this.drawField(time);
+    if(cut)paintCut(this.canvas,cut,ms,this.dpr);
+  }
+  drawField(time) {
     const c=this.ctx,g=this.game;
     if(this.shift?.strength){c.setTransform(1,0,0,1,0,0);c.fillStyle='#10191a';c.fillRect(0,0,this.canvas.width,this.canvas.height);}
     c.setTransform(this.dpr,0,0,this.dpr,this.dpr*(this.shift?.x||0),this.dpr*(this.shift?.y||0));c.globalAlpha=1;c.imageSmoothingEnabled=false;

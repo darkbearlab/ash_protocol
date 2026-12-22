@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {FLOOR_CUT,cutArrived,cutPhase} from '../src/floor-cut.js';
+import {sourceFamily} from './helpers/source.mjs';
+
+// 3.243.0 (user): between floors the signal cuts out and comes back on the new floor.
+test('the cut runs break, collapse, dark, recover; the new floor shows only once the dark is over',()=>{
+  const T=FLOOR_CUT,dark=T.breakMs+T.collapseMs+T.darkMs,total=dark+T.recoverMs;
+  assert.deepEqual([0,T.breakMs,T.breakMs+T.collapseMs,dark,total].map(ms=>cutPhase(ms).name),['break','collapse','dark','recover','done']);
+  assert.equal(cutArrived(dark-1),false);assert.equal(cutArrived(dark),true);assert.ok(total<=1800,'short enough to see on every floor');
+  for(let ms=0,last=0;ms<total;ms+=7){const {p}=cutPhase(ms);assert.ok(p>=0&&p<1);last=p;}
+});
+test('reduced motion and interference off get a plain fade with no tearing or static',()=>{
+  const names=new Set();for(let ms=0;ms<3000;ms+=5)names.add(cutPhase(ms,true).name);
+  assert.deepEqual([...names],['fade-out','dark','fade-in','done']);assert.equal(cutArrived(FLOOR_CUT.calmOutMs+FLOOR_CUT.calmDarkMs,true),true);
+});
+test('the turn is saved before the cut, arrival waits behind it, and nothing can be done until it ends',()=>{
+  const source=sourceFamily('controller'),renderer=sourceFamily('renderer'),act=source.slice(source.indexOf('function act(type,arg) {'));
+  assert.ok(act.indexOf('persist();')<act.indexOf('startFloorCut(floorBefore'));
+  assert.ok(act.includes("startFloorCut(floorBefore,()=>{if(steps.length)present();else notifyLatest();update();});return success;"));
+  assert.ok(act.includes('if(playback||floorCut||'));assert.ok(source.includes('calm:renderer.reduceMotion||!renderer.glitchEnabled'));
+  assert.ok(renderer.includes('if(cut&&!cutArrived(ms,cut.calm)){paintCut(this.canvas,cut,ms,this.dpr);return;}'),'the new floor is not drawn early');
+});
