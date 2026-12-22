@@ -80,13 +80,15 @@ function words(c,cut,p,W,H,dpr){
   const {name,q}=darkBeat(p,cut.begin),L=cut.lines,u=dpr,cx=W/2,cy=H/2,seen=Math.min(1,q*8);
   c.textAlign='center';c.textBaseline='middle';
   const say=(text,y,size,color,weight=600)=>{c.font=`${weight} ${size*u}px 'IBM Plex Mono','Noto Sans TC',monospace`;c.fillStyle=color;c.fillText(text,cx,y,W-40*u);};
+  // Words with running dots: the words are centred on their own and stay put, the dots hang off their right edge.
+  const waiting=(text,n,y,size,color,weight)=>{say(text,y,size,color,weight);const right=cx+Math.min(W-40*u,c.measureText(text).width)/2;c.textAlign='left';c.fillText('.'.repeat(n),right,y);c.textAlign='center';};
   // The link bar: fills in blocks while reconnecting, full once online.
   const bar=(share,color)=>{const n=14,on=Math.round(share*n),w=9*u,gap=2*u,left=cx-(n*(w+gap)-gap)/2;for(let i=0;i<n;i++){c.fillStyle=i<on?color:'#8ff0cd2a';c.fillRect(left+i*(w+gap),cy+18*u,w,4*u);}};
   const rules=(half,gap,color)=>{c.fillStyle=color;c.fillRect(cx-half*u,cy-gap*u,half*2*u,u);c.fillRect(cx-half*u,cy+gap*u,half*2*u,u);};
   c.globalAlpha=seen;
   if(name==='lost'){say(L.lost,cy,17,'#ff9a86');rules(70,19,'#ff9a8655');}
-  else if(name==='again'){say(L.again+'.'.repeat(1+Math.floor(q*3)%3),cy-4*u,15,'#8fc9b4',500);bar(Math.min(1,q*1.12),'#6fcfae');}
-  else if(name==='link'){say(L.link,cy-17*u,17,'#a9d9c6');say(L.wait+'.'.repeat(1+Math.floor(q*6)%3),cy+4*u,12,'#7fb5a1',500);c.translate(0,8*u);bar(Math.min(1,q*1.08),'#6fcfae');c.translate(0,-8*u);}
+  else if(name==='again'){waiting(L.again,1+Math.floor(q*3)%3,cy-4*u,15,'#8fc9b4',500);bar(Math.min(1,q*1.12),'#6fcfae');}
+  else if(name==='link'){say(L.link,cy-17*u,17,'#a9d9c6');waiting(L.wait,1+Math.floor(q*6)%3,cy+4*u,12,'#7fb5a1',500);c.translate(0,8*u);bar(Math.min(1,q*1.08),'#6fcfae');c.translate(0,-8*u);}
   else if(name==='up'){say(L.up,cy-13*u,20,'#a8ffdf');c.globalAlpha=Math.max(0,Math.min(1,(q-.28)*6));say(L.all,cy+10*u,14,'#dffcf0',500);}
   else if(name==='online'){say(L.online,cy-4*u,19,'#a8ffdf');bar(1,'#a8ffdf');}
   else{
