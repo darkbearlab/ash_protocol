@@ -147,12 +147,12 @@ export class Renderer {
     const ch=this.choices,you=this.project(this.game.player.x,this.game.player.y),key=[you.x,you.y,this.tile,this.w,this.h].join('|');if(ch.key===key)return;ch.key=key;
     const at=ch.options.map(o=>this.project(o.at.x,o.at.y)),size=cards=>choiceLayout({player:you,tile:this.tile,width:this.w,height:this.h,cards});
     const wide=size(at.map(p=>({at:p,h:44}))).width;if(ch.width!==wide){ch.width=wide;for(const el of ch.cards)el.style.width=`${wide}px`;ch.heights=ch.cards.map(el=>Math.ceil(el.getBoundingClientRect().height)||44);}
-    const plan=size(at.map((p,i)=>({at:p,h:ch.heights[i]}))),r=this.tile*.36,onTile=p=>Number.isInteger(p.x)&&Number.isInteger(p.y);   // a door stands between two tiles: only its line
+    const plan=size(at.map((p,i)=>({at:p,h:ch.heights[i]}))),r=this.tile*.36,onTile=p=>Number.isInteger(p.x)&&Number.isInteger(p.y);   // a door stands between two tiles: no brackets
     plan.cards.forEach((c,i)=>{ch.cards[i].style.transform=`translate(${c.x}px,${c.y}px)`;ch.cards[i].dataset.side=c.side;});ch.cancel.style.transform=`translate(${plan.cancel.x}px,${plan.cancel.y}px)`;
     ch.links.setAttribute('viewBox',`0 0 ${this.w} ${this.h}`);
-    // Each card is thrown up by a laser at its tile: a fan of light onto the card's near edge, a bright line, a dot where it starts.
-    ch.links.querySelector('.beams').innerHTML=plan.cards.map((c,i)=>`<linearGradient id="choice-beam-${i}" gradientUnits="userSpaceOnUse" x1="${at[i].x}" y1="${at[i].y}" x2="${c.link.x}" y2="${c.link.y}"><stop offset="0" stop-color="#ffd489" stop-opacity=".5"/><stop offset="1" stop-color="#ffb84d" stop-opacity=".1"/></linearGradient><path style="fill:url(#choice-beam-${i})" d="M ${at[i].x} ${at[i].y} L ${c.link.x} ${c.y} V ${c.y+c.h} z"/><circle cx="${at[i].x}" cy="${at[i].y}" r="2.5"/>`).join('');
-    const lines=plan.cards.map((c,i)=>`M ${c.link.x} ${c.link.y} L ${at[i].x} ${at[i].y}${onTile(ch.options[i].at)?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>` M ${at[i].x+x*r} ${at[i].y+y*r*.45} V ${at[i].y+y*r} H ${at[i].x+x*r*.45}`).join(''):''}`).join(' ');
+    // Each card is thrown up by a laser at its tile: a fan of light onto the card's near edge from a dot on the tile, and brackets round the tile. No line (user).
+    ch.links.querySelector('.beams').innerHTML=plan.cards.map((c,i)=>`<linearGradient id="choice-beam-${i}" gradientUnits="userSpaceOnUse" x1="${at[i].x}" y1="${at[i].y}" x2="${c.link.x}" y2="${c.link.y}"><stop offset="0" stop-color="#f0dcb4" stop-opacity=".55"/><stop offset="1" stop-color="#dcc08c" stop-opacity=".14"/></linearGradient><path style="fill:url(#choice-beam-${i})" d="M ${at[i].x} ${at[i].y} L ${c.link.x} ${c.y} V ${c.y+c.h} z"/><circle cx="${at[i].x}" cy="${at[i].y}" r="2.5"/>`).join('');
+    const lines=plan.cards.map((c,i)=>`${onTile(ch.options[i].at)?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>` M ${at[i].x+x*r} ${at[i].y+y*r*.45} V ${at[i].y+y*r} H ${at[i].x+x*r*.45}`).join(''):''}`).join(' ');
     for(const path of ch.links.querySelectorAll('.halo,.core'))path.setAttribute('d',lines);
     ch.links.removeAttribute('hidden');
   }
