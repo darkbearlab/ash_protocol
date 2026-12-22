@@ -228,7 +228,7 @@ let floorCut=null;
 function startFloorCut(from,arrive){
   renderer.targetUI.dirty=true;
   floorCut=renderer.cut={start:performance.now(),old:copyOf(renderer.canvas),dir:game.floor<from?-1:1,calm:renderer.reduceMotion||!renderer.glitchEnabled,arrive,
-    lines:[t('floorCut.lost'),t('floorCut.again'),t('floorCut.place',{floor:isEndless(game)?depthLabel(game.floor):game.floor,name:floorInfo(game.floor).name})]};
+    lines:{lost:t('floorCut.lost'),again:t('floorCut.again'),online:t('floorCut.online'),floor:t('floorCut.floor',{floor:isEndless(game)?depthLabel(game.floor):game.floor}),name:floorInfo(game.floor).name}};
 }
 function floorCutTick(){
   if(!floorCut)return;const ms=performance.now()-floorCut.start;

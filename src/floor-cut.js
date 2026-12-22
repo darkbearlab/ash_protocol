@@ -4,12 +4,17 @@
 // owns it and shows the new floor's HUD and messages when the signal returns; Renderer.draw paints it. It runs on real time.
 // No strobing: one soft line of light, and static that never fills the screen at full contrast. With reduced motion or the
 // signal interference switched off it is a plain fade through dark (`calm`).
-export const FLOOR_CUT=Object.freeze({breakMs:340,collapseMs:170,darkMs:560,recoverMs:560,calmOutMs:180,calmDarkMs:420,calmInMs:240,guardMs:250,bands:18});
+// What the dark says, one after another, and for how long (user: 「Reconnecting → Online → 樓層名」, a beat each).
+export const DARK_BEATS=Object.freeze([['lost',260],['again',380],['online',260],['place',440]]);
+const darkMs=DARK_BEATS.reduce((n,[,ms])=>n+ms,0);
+export const FLOOR_CUT=Object.freeze({breakMs:340,collapseMs:170,darkMs,recoverMs:560,calmOutMs:180,calmDarkMs:darkMs,calmInMs:240,guardMs:250,bands:18});
 export function cutPhase(ms,calm=false){
   const T=FLOOR_CUT,steps=calm?[['fade-out',T.calmOutMs],['dark',T.calmDarkMs],['fade-in',T.calmInMs]]:[['break',T.breakMs],['collapse',T.collapseMs],['dark',T.darkMs],['recover',T.recoverMs]];
   let at=0;for(const [name,length] of steps){if(ms<at+length)return {name,p:Math.max(0,(ms-at)/length)};at+=length;}
   return {name:'done',p:1};
 }
+// Which beat the dark is on at `p` (0-1 through it), and how far into it.
+export function darkBeat(p){let at=0;const ms=p*darkMs;for(const [name,length] of DARK_BEATS){if(ms<at+length)return {name,q:(ms-at)/length};at+=length;}return {name:'place',q:1};}
 // From here on the new floor may show (the HUD too): the dark is over.
 export const cutArrived=(ms,calm=false)=>['recover','fade-in','done'].includes(cutPhase(ms,calm).name);
 
@@ -69,12 +74,19 @@ export function paintCut(canvas,cut,ms,dpr=2){
   c.restore();
 }
 function words(c,cut,p,W,H,dpr){
-  const [lost,again,place]=cut.lines,back=p>.42,u=dpr,cx=W/2,cy=H/2;
+  const {name,q}=darkBeat(p),L=cut.lines,u=dpr,cx=W/2,cy=H/2,seen=Math.min(1,q*8);
   c.textAlign='center';c.textBaseline='middle';
   const say=(text,y,size,color,weight=600)=>{c.font=`${weight} ${size*u}px 'IBM Plex Mono','Noto Sans TC',monospace`;c.fillStyle=color;c.fillText(text,cx,y,W-40*u);};
-  c.globalAlpha=Math.min(1,p*7)*(p>.94?(1-p)/.06:1);
-  if(!back){say(lost,cy,17,'#ff9a86');c.fillStyle='#ff9a8655';c.fillRect(cx-70*u,cy+18*u,140*u,u);c.fillRect(cx-70*u,cy-19*u,140*u,u);return;}
-  say(again,cy-20*u,11,'#8fc9b4',500);say(place,cy+3*u,17,'#dffcf0');
-  // The link bar fills in blocks.
-  const n=14,on=Math.floor((p-.42)/.5*n)+1,w=9*u,gap=2*u,left=cx-(n*(w+gap)-gap)/2;for(let i=0;i<n;i++){c.fillStyle=i<on?'#8ff0cd':'#8ff0cd2a';c.fillRect(left+i*(w+gap),cy+24*u,w,4*u);}
+  // The link bar: fills in blocks while reconnecting, full once online.
+  const bar=(share,color)=>{const n=14,on=Math.round(share*n),w=9*u,gap=2*u,left=cx-(n*(w+gap)-gap)/2;for(let i=0;i<n;i++){c.fillStyle=i<on?color:'#8ff0cd2a';c.fillRect(left+i*(w+gap),cy+18*u,w,4*u);}};
+  const rules=(half,gap,color)=>{c.fillStyle=color;c.fillRect(cx-half*u,cy-gap*u,half*2*u,u);c.fillRect(cx-half*u,cy+gap*u,half*2*u,u);};
+  c.globalAlpha=seen;
+  if(name==='lost'){say(L.lost,cy,17,'#ff9a86');rules(70,19,'#ff9a8655');}
+  else if(name==='again'){say(L.again+'.'.repeat(1+Math.floor(q*3)%3),cy-4*u,15,'#8fc9b4',500);bar(Math.min(1,q*1.12),'#6fcfae');}
+  else if(name==='online'){say(L.online,cy-4*u,19,'#a8ffdf');bar(1,'#a8ffdf');}
+  else{
+    // The floor's name opens between two lines, and stays until the picture comes.
+    c.globalAlpha=1;const open=1-(1-Math.min(1,q*3.2))**3;c.font=`600 ${20*u}px 'IBM Plex Mono','Noto Sans TC',monospace`;rules(Math.min(W/u/2-8,Math.max(90,c.measureText(L.name).width/u/2+14))*open,30,'#8ff0cd88');c.globalAlpha=open*(q>.92?(1-q)/.08:1);
+    say(L.floor,cy-12*u,12,'#8fc9b4',500);say(L.name,cy+9*u,20,'#eafff6');
+  }
 }

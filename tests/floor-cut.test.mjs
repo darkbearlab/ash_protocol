@@ -1,14 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FLOOR_CUT,cutArrived,cutPhase} from '../src/floor-cut.js';
+import {DARK_BEATS,FLOOR_CUT,cutArrived,cutPhase,darkBeat} from '../src/floor-cut.js';
 import {sourceFamily} from './helpers/source.mjs';
 
 // 3.243.0 (user): between floors the signal cuts out and comes back on the new floor.
 test('the cut runs break, collapse, dark, recover; the new floor shows only once the dark is over',()=>{
   const T=FLOOR_CUT,dark=T.breakMs+T.collapseMs+T.darkMs,total=dark+T.recoverMs;
   assert.deepEqual([0,T.breakMs,T.breakMs+T.collapseMs,dark,total].map(ms=>cutPhase(ms).name),['break','collapse','dark','recover','done']);
-  assert.equal(cutArrived(dark-1),false);assert.equal(cutArrived(dark),true);assert.ok(total<=1800,'short enough to see on every floor');
+  assert.equal(cutArrived(dark-1),false);assert.equal(cutArrived(dark),true);assert.ok(total<=2500,'short enough to see on every floor');
   for(let ms=0,last=0;ms<total;ms+=7){const {p}=cutPhase(ms);assert.ok(p>=0&&p<1);last=p;}
+});
+test('the dark says lost, reconnecting, online, then the floor, each long enough to read',()=>{
+  const seen=[];for(let p=0;p<1;p+=.002){const {name,q}=darkBeat(p);assert.ok(q>=0&&q<=1);if(seen.at(-1)!==name)seen.push(name);}
+  assert.deepEqual(seen,['lost','again','online','place']);assert.ok(DARK_BEATS.every(([,ms])=>ms>=240));assert.equal(DARK_BEATS.reduce((a,b)=>b[1]>a[1]?b:a)[0],'place');
 });
 test('reduced motion and interference off get a plain fade with no tearing or static',()=>{
   const names=new Set();for(let ms=0;ms<3000;ms+=5)names.add(cutPhase(ms,true).name);
