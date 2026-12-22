@@ -76,3 +76,13 @@ test('idle: every kind of motion on the field holds the chosen rate, and finishe
   // Leftovers that are only cleared by a later draw must not keep the field awake.
   for(const [name,extra] of Object.entries({beam:{extraction:{start:5000-EXTRACTION_BEAM.total-1}},bubble:{callouts:{items:[{expires:4000}]}},glitch:{glitches:[over]},object:{objectGlitches:new Map([['a',over]])}}))assert.equal(moving(extra),false,name);
 });
+
+// 3.248.0 (user): the deck acts when the finger goes down. The long-press buttons wait for the release, and the click that
+// the release brings is dropped once, but never a click made by a key or a script.
+test('deck buttons act on the press, except the ones with a long press',()=>{
+  const source=sourceFamily('controller');
+  assert.ok(source.includes("PRESS_WAITS=['grenade','item','skill']"));
+  assert.ok(source.includes("e.target.closest('.control-deck button');"));
+  assert.ok(source.includes('PRESS_WAITS.includes(b.dataset.action)'));
+  assert.ok(source.includes('if(pressActed&&e.isTrusted&&e.detail>0){pressActed=false;return;}'));
+});

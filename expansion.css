@@ -403,6 +403,7 @@ dialog .modal-footer>.modal-button{flex:1;min-width:0;margin-top:0}
 dialog .modal-footer>.modal-row{flex:1;margin:0}
 dialog .modal-footer .modal-button{margin-top:0}
 .control-deck .action.unavailable{opacity:.45}
+.control-deck button:active:not(:disabled){filter:brightness(1.5)}
 .control-deck .action.pressing{background-image:linear-gradient(#e8ce9848,#e8ce9848);background-repeat:no-repeat;background-position:bottom;background-size:100% 0;animation:long-press .45s linear forwards}
 @keyframes long-press{to{background-size:100% 100%}}
 @media(prefers-reduced-motion:reduce){.control-deck .action.pressing{animation:none;background-size:100% 100%}}

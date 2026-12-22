@@ -19,10 +19,10 @@ export const frameDue=(now,due,tick=0)=>now+tick/2>=due;
 // The next frame's time after drawing one. A page that fell far behind (a long stall) restarts the schedule from now
 // instead of drawing every tick to catch up.
 export const nextDue=(due,now,rate)=>{const interval=1000/rate,next=due+interval;return next<now-interval?now+interval:next;};
-// 3.236.0 (user: phones drain): while nothing moves and the player has not touched anything for a second, the field redraws
+// 3.236.0 (user: phones drain): while nothing moves and the player has not touched anything for three seconds (one, before 3.248.0), the field redraws
 // at the idle rate, enough for the slow pulses (markers, lamps, vents). Motion or input returns to the chosen rate on the
 // next tick (Renderer.moving, Renderer.frame).
-export const IDLE_TUNING=Object.freeze({rate:12,afterMs:1000});
+export const IDLE_TUNING=Object.freeze({rate:12,afterMs:3000});
 export const activeRate=(rate,moving,sinceInput)=>moving||sinceInput<IDLE_TUNING.afterMs?rate:Math.min(rate,IDLE_TUNING.rate);
 // Leaving idle: the last draw may be up to 1/12 s old. The clock counts one ordinary frame of it, or a flash or step that
 // has just begun would skip its first moments.

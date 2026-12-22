@@ -420,7 +420,18 @@ document.addEventListener('input',e=>{
   const output=$('#boundary-opacity-value');if(output)output.textContent=renderer.boundaryOpacity+'%';
 });
 
+// 3.248.0 (user: pressing a button should answer at once): the deck's buttons act when the finger goes down, not when it
+// lifts. The three with a long press still wait for the release, and so does a page that can scroll, where a press may
+// be the start of a drag. The click the release brings is dropped wherever it lands (the press may have opened a menu).
+let pressActed=false;
+document.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary)return;pressActed=false;
+  const b=e.button>0||!(e.target instanceof Element)?null:e.target.closest('.control-deck button');
+  if(!b||b.disabled||PRESS_WAITS.includes(b.dataset.action)||!document.documentElement.classList.contains('scroll-locked'))return;
+  b.click();pressActed=true;
+});
 document.addEventListener('click',e=>{
+  if(pressActed&&e.isTrusted&&e.detail>0){pressActed=false;return;}
   const b=e.target.closest('button');if(performance.now()<swallowClicksUntil){swallowClicksUntil=0;return;}
   // Settling the animation may raise a menu (level-up, room prompt); then this press was only the skip.
   if(b&&!b.disabled&&skipPlayback()&&$('#modal').open)return;
@@ -636,9 +647,9 @@ $('#battle').addEventListener('pointercancel',()=>{pointerStart=null;});
 // button cancels. The menu then covers the button, so the release may land on a menu control: any click within a short
 // window after the release is dropped wherever it lands. Each button keeps its own timer, so a second finger cannot
 // orphan one, and the timer re-checks the game state before opening the pack.
-const LONG_PRESS_MS=450,presses=new Map();let swallowPointer=null,swallowClicksUntil=0;
+const LONG_PRESS_MS=450,PRESS_WAITS=['grenade','item','skill'],presses=new Map();let swallowPointer=null,swallowClicksUntil=0;
 const pressReady=()=>(!playback||skipEnabled())&&!orientationBlocked&&entered&&!$('#modal').open&&game.status==='playing';
-for(const b of document.querySelectorAll('.control-deck [data-action="grenade"],.control-deck [data-action="item"],.control-deck [data-action="skill"]')){
+for(const b of document.querySelectorAll(PRESS_WAITS.map(a=>`.control-deck [data-action="${a}"]`).join())){
   const stop=()=>{const press=presses.get(b);if(press){clearTimeout(press.timer);presses.delete(b);}b.classList.remove('pressing');};
   b.addEventListener('pointerdown',e=>{
     if(!pressReady()||b.disabled||e.button>0)return;
