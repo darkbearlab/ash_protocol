@@ -118,9 +118,14 @@ export class Renderer {
     const f=this.sceneFocus;if(f&&f.blend>0)this.camera={x:frame.x+(f.x-frame.x)*f.blend,y:frame.y+(f.y-frame.y)*f.blend};
   }
   placeTargetCard(){
-    const ui=this.targetUI,target=this.game.targeted;if(!ui)return;
-    if(!target||ui.card.hidden){ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
-    const frame=[this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel)?this.time:0,target.id,target.x,target.y,this.game.player.x,this.game.player.y,this.w,this.h,this.tile,this.camera.x,this.camera.y,this.sprites.naturalWidth,...this.game.visibleEnemies.flatMap(e=>[e.id,e.x,e.y])].join(',');
+    const ui=this.targetUI,g=this.game;if(!ui)return;
+    // 3.238.0: nothing it is placed by has changed since the last frame, so the card stays as it is. A change to the game
+    // itself arrives as another state (playback), another turn or target, or `dirty` (the controller's update).
+    const cam=this.camera,sliding=this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel),now=[g,g.turn,g.target,Boolean(ui.card.hidden),this.w,this.h,this.tile,cam.x,cam.y,this.sprites.naturalWidth];
+    if(!ui.dirty&&!sliding&&ui.last?.every((v,i)=>v===now[i]))return;ui.last=sliding?null:now;
+    const target=g.targeted;if(target&&ui.empty){ui.empty=false;ui.dirty=true;}
+    if(!target||ui.card.hidden){ui.empty=true;ui.dirty=false;ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
+    const frame=[sliding?this.time:0,target.id,target.x,target.y,this.game.player.x,this.game.player.y,this.w,this.h,this.tile,this.camera.x,this.camera.y,this.sprites.naturalWidth,...this.game.visibleEnemies.flatMap(e=>[e.id,e.x,e.y])].join(',');
     if(!ui.dirty&&ui.frame===frame)return;ui.frame=frame;
     const compact=this.w<240;if(ui.compact!==compact){ui.card.classList.toggle('compact',compact);ui.compact=compact;ui.dirty=true;}
     const width=Math.min(104,this.w-10);

@@ -88,3 +88,16 @@ test('equally unobstructed cards prefer the shortest connector over an old far c
   const target={x:140,y:325},near={x:5,y:271,w:100,h:80};
   assert.equal(targetCardPlacement({...args,target,blockers:[near]}).corner,'bottom-right','avoiding an enemy still takes priority over a shorter line');
 });
+
+// 3.238.0: a card nothing has moved is left alone: no sight checks and no writes to the page.
+test('the card is worked out again only when something it is placed by changes',()=>{
+  const game=arena();game.enemies=[makeEnemy('rifleman',14,10,'e')];game.reveal();const id=game.target;assert.ok(game.targeted);
+  let writes=0;const link={setAttribute:()=>writes++,removeAttribute:()=>writes++},card={hidden:false,style:{},classList:{toggle(){}},getBoundingClientRect:()=>({height:77.4})};
+  const r=Object.assign(Object.create(Renderer.prototype),{game,effects:[],time:0,w:320,h:320,tile:32,camera:{x:10,y:10},sprites:{complete:true,naturalWidth:128},targetUI:{card,link,path:link,dirty:true}});
+  const worked=()=>{const before=r.targetUI.last;r.placeTargetCard();return r.targetUI.last!==before;};
+  assert.equal(worked(),true);writes=0;for(let i=0;i<5;i++)assert.equal(worked(),false);assert.equal(writes,0);
+  for(const [label,change] of Object.entries({camera:()=>{r.camera={x:10.5,y:10};},zoom:()=>{r.tile=30;},turn:()=>{game.turn++;},update:()=>{r.targetUI.dirty=true;}})){change();assert.equal(worked(),true,label);assert.equal(worked(),false,label);}
+  r.effects=[{type:'move',time:0,travel:100}];r.placeTargetCard();assert.equal(r.targetUI.last,null,'every frame while something slides');r.effects=[];assert.equal(worked(),true,'and once more when it has arrived');
+  game.target=null;assert.equal(worked(),true);assert.equal(card.style.visibility,'hidden');writes=0;assert.equal(worked(),false);assert.equal(writes,0,'no target: hidden once, not every frame');
+  game.target=id;assert.equal(worked(),true);assert.equal(card.style.visibility,'visible');
+});
