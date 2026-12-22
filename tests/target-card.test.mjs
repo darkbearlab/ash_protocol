@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,SIZE,makeEnemy} from '../src/engine.js';
-import {targetDetails,targetCardPlacement,actorObstacle} from '../src/target-card.js';
+import {targetDetails,targetCardPlacement,actorObstacle,cardNudge,CARD_INSET} from '../src/target-card.js';
 import {Renderer} from '../src/renderer.js';
 
 function arena(){const g=new Game(51);g.barriers=[];g.grid=Array.from({length:SIZE},()=>Array(SIZE).fill(1));Object.assign(g.player,{x:10,y:10,plates:0});g.enemies=[];g.items=[];g.props=[];g.hazards=[];g.marks=[];g.reveal();return g;}
@@ -15,7 +15,7 @@ test('target card reports actual health, shot chance, distance, cover and target
 test('destructible targets show health without claiming enemy cover or movement',()=>{
   const g=arena();g.props=[{id:'barrel',type:'barrel',x:11,y:10,hp:18,maxHp:18}];g.target='barrel';const d=targetDetails(g);assert.equal(d.name,'爆裂油桶');assert.equal(d.hp,'HP 18 / 18');assert.equal(d.cover,'可破壞物');assert.equal(d.chance,'命中 99%');
 });
-test('target cards use only three corners, stay inside viewport edges and keep the target clear',()=>{
+test('target cards belong to one of three corners, stay inside viewport edges and keep the target clear',()=>{
   for(const side of [262,320,388,480])for(const target of [{x:20,y:20},{x:side-20,y:20},{x:20,y:side-20},{x:side-20,y:side-20},{x:side/2+35,y:side/2}]){
     const player={x:side/2,y:side/2},p=targetCardPlacement({target,player,tile:32,width:side,height:side,cardWidth:160,cardHeight:94});
     assert.ok(p);assert.ok(['top-right','bottom-right','bottom-left'].includes(p.corner));assert.ok(p.x>=0&&p.y>=0&&p.x+p.w<=side&&p.y+p.h<=side);
@@ -100,4 +100,31 @@ test('the card is worked out again only when something it is placed by changes',
   r.effects=[{type:'move',time:0,travel:100}];r.placeTargetCard();assert.equal(r.targetUI.last,null,'every frame while something slides');r.effects=[];assert.equal(worked(),true,'and once more when it has arrived');
   game.target=null;assert.equal(worked(),true);assert.equal(card.style.visibility,'hidden');writes=0;assert.equal(worked(),false);assert.equal(writes,0,'no target: hidden once, not every frame');
   game.target=id;assert.equal(worked(),true);assert.equal(card.style.visibility,'visible');
+});
+
+// 3.240.0 (user): the card never covers the player or the target.
+const crosses=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+test('wherever the two stand, the card covers neither; it leaves its corner only when no corner is clear',()=>{
+  let slid=0,cornered=0;const size={tile:30,width:375,height:375,cardWidth:104,bottomInset:CARD_INSET};
+  for(const cardHeight of [110,170,230])for(let px=0;px<=375;px+=75)for(let py=0;py<=375;py+=75)for(let tx=0;tx<=375;tx+=75)for(let ty=0;ty<=375;ty+=75){
+    const player={x:px,y:py},target={x:tx,y:ty},card=targetCardPlacement({...size,cardHeight,player,target});if(!card)continue;
+    for(const p of [player,target])assert.ok(!crosses(card,actorObstacle(p,30)),JSON.stringify({cardHeight,player,target,card}));
+    assert.ok(card.x>=5&&card.y>=5&&card.x+card.w<=370&&card.y+card.h<=331);if(card.slid)slid++;else cornered++;
+  }
+  assert.ok(slid>0&&cornered>slid*5,`${slid} slid, ${cornered} in a corner`);
+});
+test('a dragged view keeps the card where it is until it would cover one of the two, then takes the spot covering fewest others',()=>{
+  const args={tile:30,width:375,height:375,cardWidth:104,cardHeight:110,bottomInset:CARD_INSET,player:{x:120,y:150},hold:true,previousCorner:'bottom-left'};
+  assert.equal(targetCardPlacement({...args,target:{x:330,y:200}}).corner,'bottom-left','a nearer corner does not pull it over');
+  assert.notEqual(targetCardPlacement({...args,hold:false,target:{x:330,y:200}}).corner,'bottom-left');
+  assert.equal(targetCardPlacement({...args,player:{x:60,y:280},target:{x:200,y:170},blockers:[{x:300,y:20,w:40,h:40}]}).corner,'bottom-right');
+  assert.equal(targetCardPlacement({...args,player:{x:60,y:280},target:{x:200,y:170},blockers:[{x:300,y:260,w:40,h:40}]}).corner,'top-right');
+});
+test('a tall card moves the camera a little off the line of the two, no more than it takes, and both stay in view',()=>{
+  const at={player:{x:10,y:10},target:{x:18,y:10},lean:{x:4,y:0},tile:30,width:375,height:375,cardWidth:104,bottomInset:CARD_INSET};at.points=[at.target];
+  assert.deepEqual(cardNudge({...at,cardHeight:120}),{x:0,y:0},'a corner is already clear');
+  const step=cardNudge({...at,cardHeight:185});assert.equal(step.x,0);assert.ok(Math.abs(step.y)>0&&Math.abs(step.y)<=1.5,JSON.stringify(step));
+  const seen=p=>({x:187.5+(p.x-10-4-step.x)*30,y:187.5+(p.y-10-step.y)*30}),card=targetCardPlacement({...at,cardHeight:185,player:seen(at.player),target:seen(at.target)});
+  assert.ok(card&&!card.slid,'and the card has its corner');assert.deepEqual(cardNudge({...at,cardHeight:185,held:step}),step);
+  assert.deepEqual(cardNudge({...at,cardHeight:400}),{x:0,y:0},'no room for the card at all: leave the view alone');
 });

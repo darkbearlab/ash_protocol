@@ -39,3 +39,11 @@ test('an aim, a scene or another floor takes the view back',()=>{
   }
   assert.ok(FRAME_TUNING.dragPx>=10,'a finger that shakes on a tap is not a drag');
 });
+
+// 3.240.0 (user): the camera steps off the line of the two when the target card would otherwise have no clear corner.
+test('a card too tall for the framing moves the camera aside, settles, and a dragged view is left where the finger put it',()=>{
+  const {g,r,settle}=board();far(g,18);settle();assert.equal(r.camera.y,10);
+  r.targetUI={height:200,width:104,card:{hidden:false}};settle();const y=r.camera.y;assert.ok(y!==10&&Math.abs(y-10)<=2);assert.equal(r.moving(),false);
+  r.look(0,-r.tile);r.updateCamera(16);assert.ok(Math.abs(r.camera.y-y-1)<1e-9);r.free=null;settle();assert.equal(r.camera.y,y);
+  r.targetUI.card.hidden=true;settle();assert.equal(r.camera.y,10,'back on the line without a card');
+});

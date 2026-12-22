@@ -96,25 +96,44 @@ export function actorObstacle(point,tile,fallback=false){
   const rx=Math.max(18,size/2+3,tile*.38+10,extent),top=Math.max(24,size/2+3,tile*.45+5,extent),bottom=Math.max(20,size/2+3,tile*.58+4,extent);
   return {x:point.x-rx,y:point.y-top,w:rx*2,h:top+bottom};
 }
-// Only three screen corners. The target is a hard exclusion; other enemies are
-// a preference so crowds cannot force the card back into the middle of the map.
-export function targetCardPlacement({target,player,tile,width,height,cardWidth,cardHeight,obstacles=[],blockers=[],fallbackActors=false,bottomInset=0,previousCorner=null}){
-  const pad=5,w=cardWidth,h=cardHeight,bottom=height-h-pad-bottomInset;
-  if(w>width-pad*2||h>height-pad*2)return null;
-  const targetBox=actorObstacle(target,tile,fallbackActors),playerBox=actorObstacle(player,tile,fallbackActors);
-  const candidates=[{corner:'top-right',x:width-w-pad,y:pad},{corner:'bottom-right',x:width-w-pad,y:bottom},{corner:'bottom-left',x:pad,y:bottom}];
-  let best=null;
-  for(const [index,candidate]of candidates.entries()){
-    if(candidate.y<pad)continue;
-    const r={...candidate,x:Math.round(candidate.x),y:Math.round(candidate.y),w,h};
-    if(overlap(r,targetBox)>0)continue;
-    const areas=blockers.map(b=>overlap(r,b));
-    const link={x:Math.max(r.x,Math.min(r.x+w,target.x)),y:Math.max(r.y,Math.min(r.y+h,target.y))};
-    // Once enemy occlusion is equal, shorten the actual connector before other
-    // soft preferences; the previous corner only settles otherwise equal ties.
-    const linkDistance=(target.x-link.x)**2+(target.y-link.y)**2;
-    const rank=[areas.filter(a=>a>0).length,areas.reduce((a,b)=>a+b,0),linkDistance,overlap(r,playerBox),obstacles.reduce((sum,o)=>sum+overlap(r,o)*(o.weight||25),0),r.corner===previousCorner?0:1,index];
-    if(!best||rank.some((n,i)=>n<best.rank[i]&&rank.slice(0,i).every((v,k)=>v===best.rank[k])))best={...r,link,rank};
+// Three screen corners. 3.240.0 (user): the card never covers the target or the player; other enemies are a preference, so
+// crowds cannot force it into the middle of the map. `hold` (a dragged view): the corner it is in is kept while that is
+// true of it, so it does not hop about under the finger. With no such corner it slides out of one by as little as it takes
+// (`slid`), covering as few others as it can; with no room at all it is not shown.
+const cardCorners=(width,height,w,h,bottomInset,pad=5)=>{const bottom=height-h-pad-bottomInset;return w>width-pad*2||h>height-pad*2?[]:[{corner:'top-right',x:width-w-pad,y:pad},{corner:'bottom-right',x:width-w-pad,y:bottom},{corner:'bottom-left',x:pad,y:bottom}].filter(c=>c.y>=pad).map(c=>({...c,x:Math.round(c.x),y:Math.round(c.y),w,h}));};
+export const CARD_INSET=44;   // room for the map buttons under the card
+const lower=(a,b)=>{for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i];return false;};
+export function targetCardPlacement({target,player,tile,width,height,cardWidth,cardHeight,obstacles=[],blockers=[],fallbackActors=false,bottomInset=0,previousCorner=null,hold=false}){
+  const pad=5,w=cardWidth,h=cardHeight,corners=cardCorners(width,height,w,h,bottomInset,pad);
+  const keep=[target,player].map(p=>actorObstacle(p,tile,fallbackActors)),clear=r=>keep.every(k=>!overlap(r,k));
+  const hud=r=>obstacles.reduce((sum,o)=>sum+overlap(r,o)*(o.weight||25),0),covered=r=>{const areas=blockers.map(b=>overlap(r,b));return [areas.filter(a=>a>0).length,areas.reduce((a,b)=>a+b,0)];};
+  const link=r=>({x:Math.max(r.x,Math.min(r.x+w,target.x)),y:Math.max(r.y,Math.min(r.y+h,target.y))});
+  let best=null;const take=(r,rank)=>{if(!best||lower(rank,best.rank))best={...r,link:link(r),rank};};
+  const free=corners.filter(clear),held=hold&&free.find(r=>r.corner===previousCorner);
+  // Once enemy occlusion is equal, shorten the actual connector before other
+  // soft preferences; the previous corner only settles otherwise equal ties.
+  for(const r of held?[held]:free){const l=link(r);take(r,[...covered(r),(target.x-l.x)**2+(target.y-l.y)**2,hud(r),r.corner===previousCorner?0:1,corners.indexOf(r)]);}
+  if(best||!corners.length)return best;
+  const STEP=6,right=width-w-pad,bottom=height-h-pad-bottomInset;
+  for(let y=pad;y<=bottom;y+=STEP)for(let x=right;x>=pad;x-=STEP){
+    const r={x:Math.round(x),y:Math.round(y),w,h};if(!clear(r))continue;
+    const off=c=>Math.hypot(r.x-c.x,r.y-c.y)+(c.corner===previousCorner?0:STEP),from=corners.reduce((a,b)=>off(b)<off(a)?b:a);
+    take({...r,corner:from.corner,slid:true},[covered(r)[0],hud(r),off(from)]);
   }
   return best;
+}
+// 3.240.0 (user): when the line you and the target stand on leaves no corner clear, the camera steps a little off it. Returns
+// that step in tiles: the shortest that frees a corner with every framed point still in view, or none. `held` is the step
+// taken last frame, kept while it still works.
+export const NUDGE_TUNING=Object.freeze({step:.25,max:2.5,margin:1});
+export function cardNudge({player,target,points,lean,tile,width,height,cardWidth,cardHeight,bottomInset=0,held=null}){
+  const none={x:0,y:0},corners=cardCorners(width,height,cardWidth,cardHeight,bottomInset);if(!corners.length)return none;
+  const at=(p,n)=>({x:width/2+(p.x-player.x-lean.x-n.x)*tile,y:height/2+(p.y-player.y-lean.y-n.y)*tile});
+  const works=n=>{const boxes=[player,target].map(p=>actorObstacle(at(p,n),tile));return corners.some(c=>boxes.every(b=>!overlap(c,b)));};
+  if(works(none))return none;
+  const m=NUDGE_TUNING.margin*tile,inView=n=>[player,...points].every(p=>{const q=at(p,n);return q.x>=m&&q.y>=m&&q.x<=width-m&&q.y<=height-m;}),fits=n=>inView(n)&&works(n);
+  if(held&&(held.x||held.y)&&fits(held))return held;
+  let best=null;const N=NUDGE_TUNING.max/NUDGE_TUNING.step;
+  for(let j=-N;j<=N;j++)for(let i=-N;i<=N;i++){const n={x:i*NUDGE_TUNING.step,y:j*NUDGE_TUNING.step},d=Math.hypot(n.x,n.y);if(d&&(!best||d<best.d)&&fits(n))best={...n,d};}
+  return best?{x:best.x,y:best.y}:none;
 }

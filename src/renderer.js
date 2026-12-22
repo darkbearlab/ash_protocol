@@ -25,7 +25,7 @@ import {CorpseLayer} from './corpse-layer.js';
 import {THEMES} from './themes.js';
 import {FRAME_TUNING,cameraFrame,cameraLean,knownBounds,leanStep,zoomStep} from './camera.js';
 import './muzzle-flash.js';   // load order only (3.206.3 split)
-import {targetCardPlacement,actorObstacle} from './target-card.js';
+import {CARD_INSET,cardNudge,targetCardPlacement,actorObstacle} from './target-card.js';
 // 3.206.3: the class is split by topic; each file holds one topic's methods, copied onto Renderer below (src/mixin.js).
 import {mixin} from './mixin.js';
 import {RendererMap} from './renderer-map.js';
@@ -125,12 +125,22 @@ export class Renderer {
     this.zoomState=zoomStep(sameScene?this.zoomState:null,{key:free?`free|${this.zoom}`:key,want:frame.tile,dt,reduceMotion:this.reduceMotion});this.cameraScene=scene;
     this.tile=this.zoomState.tile*(this.kiaZoom||1);
     // 3.239.0: where the camera stands from the operative: leaning towards what it frames, or wherever it was dragged.
-    const you=this.visualActor(g.player),goal=free?{x:free.x-you.x,y:free.y-you.y}:this.leanGoal=cameraLean(you,points,this.w,this.h,this.zoomState.goal,sameScene&&this.leanKey===key?this.leanGoal:null);
+    const you=this.visualActor(g.player),same=sameScene&&this.leanKey===key;let goal;
+    if(free)goal={x:free.x-you.x,y:free.y-you.y};
+    else{const lean=this.leanGoal=cameraLean(you,points,this.w,this.h,this.zoomState.goal,same?this.leanGoal:null),step=this.cardStep(you,target,points,lean,same);goal={x:lean.x+step.x,y:lean.y+step.y};}
     this.leanKey=key;this.lean=free?goal:leanStep(sameScene?this.lean:null,goal,{dt,reduceMotion:this.reduceMotion});
     this.sliding=this.lean.x!==goal.x||this.lean.y!==goal.y;this.camera={x:you.x+this.lean.x,y:you.y+this.lean.y};
     if(this.wasFree!==Boolean(free)){this.wasFree=Boolean(free);this.onLook?.(this.wasFree);}
     // 3.204.0 boss scenes (src/boss-scenes.js): the camera slides from its usual framing onto the boss and back.
     const f=this.sceneFocus;if(f&&f.blend>0)this.camera={x:this.camera.x+(f.x-this.camera.x)*f.blend,y:this.camera.y+(f.y-this.camera.y)*f.blend};
+  }
+  // 3.240.0: how far to step aside so the target card has a corner clear of you both (src/target-card.js cardNudge). Worked
+  // out for where the camera is going, not where it is, so the card and the camera never chase each other.
+  cardStep(you,target,points,lean,same){
+    const ui=this.targetUI;if(!target||!ui?.height||ui.card.hidden){this.cardShift=null;return {x:0,y:0};}
+    const tile=this.zoomState.goal,key=[you.x,you.y,lean.x,lean.y,tile,this.w,this.h,ui.width,ui.height,...points.flatMap(p=>[p.x,p.y])].join('|');
+    if(this.cardShift?.key!==key)this.cardShift={key,step:cardNudge({player:you,target,points,lean,tile,width:this.w,height:this.h,cardWidth:ui.width,cardHeight:ui.height,bottomInset:CARD_INSET,held:same?this.cardShift?.step:null})};
+    return this.cardShift.step;
   }
   placeTargetCard(){
     const ui=this.targetUI,g=this.game;if(!ui)return;
@@ -147,7 +157,7 @@ export class Renderer {
     if(ui.width!==width||ui.dirty){ui.card.style.width=`${width}px`;ui.width=width;ui.height=Math.ceil(ui.card.getBoundingClientRect().height);ui.dirty=false;}
     const a=this.projectActor(target),p=this.projectActor(this.game.player),away=a.x<0||a.y<0||a.x>this.w||a.y>this.h,fallbackActors=!this.sprites.complete||!this.sprites.naturalWidth;
     const obstacles=[{x:6,y:6,w:118,h:54,weight:60},{x:this.w-140,y:this.h-40,w:134,h:34,weight:60}];
-    const pos=away?null:targetCardPlacement({target:a,player:p,tile:this.tile,width:this.w,height:this.h,cardWidth:width,cardHeight:ui.height,bottomInset:44,previousCorner:ui.corner,obstacles,blockers:this.game.visibleEnemies.filter(e=>e!==target).map(e=>actorObstacle(this.projectActor(e),this.tile,fallbackActors)),fallbackActors});
+    const pos=away?null:targetCardPlacement({target:a,player:p,tile:this.tile,width:this.w,height:this.h,cardWidth:width,cardHeight:ui.height,bottomInset:CARD_INSET,previousCorner:ui.corner,hold:Boolean(this.free),obstacles,blockers:this.game.visibleEnemies.filter(e=>e!==target).map(e=>actorObstacle(this.projectActor(e),this.tile,fallbackActors)),fallbackActors});
     if(!pos){ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');return;}
     ui.corner=pos.corner;ui.card.style.visibility='visible';
     const signature=[pos.x,pos.y,pos.link.x,pos.link.y,a.x,a.y,this.w,this.h].join(',');
