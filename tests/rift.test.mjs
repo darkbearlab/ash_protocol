@@ -109,7 +109,7 @@ test('an energy body: EMP disables it, stun does not; no suppression; it sees in
 });
 
 test('saves: the clock round-trips; a long one is cut to the tuning; an old save\'s waiting bodies are dropped; broken data is refused; a kept floor waits',()=>{
- assert.equal(SAVE_VERSION,99);
+ assert.equal(SAVE_VERSION,100);
  const g=rift(),anchor=anchorProps(g)[0];awake(g,anchor);anchor.anchor.next=g.turn+2;
  const copy=roundTrip(g);assert.ok(copy);assert.deepEqual(copy.props.find(p=>p.id===anchor.id).anchor,anchor.anchor);
  const long=JSON.parse(g.serialize());long.data.props.find(p=>p.id===anchor.id).anchor.next=g.turn+99;

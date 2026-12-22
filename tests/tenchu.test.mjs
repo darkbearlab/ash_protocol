@@ -9,9 +9,11 @@ import assert from 'node:assert/strict';
 import {Game,SIZE,VOID,makeEnemy,makeBarrier} from '../src/engine.js';
 import {grantTrait} from '../src/traits.js';
 import {captureAction} from '../src/presentation.js';
-import {hookBladePlan,tenchuLine,tenchuLanding} from '../src/melee-classes.js';
+import {MELEE_TUNING,hookBladePlan,tenchuLine,tenchuLanding} from '../src/melee-classes.js';
 import {calloutLine,PLAYER_LINES} from '../src/callout-ui.js';
 import {PLAYER_CUES} from '../src/callouts.js';
+import {TRAITS} from '../src/traits.js';
+import {meleeStatus} from '../src/melee-ui.js';
 import {SKILLS} from '../src/skills.js';
 import {clearGeneratedMap} from './helpers/arena.mjs';
 
@@ -97,4 +99,30 @@ test('every use shouts 「天誅！」 in the operator\'s bubble, before the pul
  const said=r.steps.findIndex(s=>s.effects.some(f=>f.type==='callout')),pulled=r.steps.findIndex(s=>s.before.player.x!==s.after.player.x);assert.ok(said>=0&&said<pulled,'the shout comes first');
  assert.ok(!g.logs.some(l=>l.text==='天誅！'),'a callout, never logged');
  const again=go(g);assert.equal(shouts(again.steps).length,1,'and again, next to it');assert.ok(e.hp<1000);
+});
+
+// 3.249.0 (user): a melee hit of the ninja's own raises its evasion; a Tenchu that lands also cuts the direct damage taken.
+test('a melee hit raises evasion for two enemy phases, a Tenchu hit also halves direct damage; neither adds up',()=>{
+ const T=MELEE_TUNING,taken=g=>{const hp=g.player.hp;g.player.armor=0;g.damagePlayer(40,'qa');const n=hp-g.player.hp;g.player.hp=hp;return n;};
+ // A plain blow, without the camouflage: evasion only, against guns and blades alike, gone after the next turn.
+ const g=arena();g.player.skillState.camouflage.remaining=0;const e=aim(g,enemy(g,11,10)),foe=enemy(g,14,14);
+ const before=g.defensiveEvasion(foe,g.player),shot=g.accuracy(foe,g.player).specialEvasion,claw=g.meleeAccuracy(foe,g.player);
+ assert.ok(g.action('fire'));assert.ok(e.hp<1000);assert.deepEqual(g.player.strikeGuard,{evasion:1,armor:0},'one enemy phase has passed');
+ assert.equal(g.defensiveEvasion(foe,g.player),before+T.strikeEvasion);assert.equal(g.accuracy(foe,g.player).specialEvasion,shot+T.strikeEvasion);assert.equal(g.meleeAccuracy(foe,g.player),claw-T.strikeEvasion);
+ assert.equal(taken(g),40,'no damage cut');assert.ok(g.action('fire'));assert.equal(g.defensiveEvasion(foe,g.player),before+T.strikeEvasion,'a second hit does not add up');
+ const back=Game.restore(g.serialize());assert.deepEqual(back?.player.strikeGuard,g.player.strikeGuard,'saved');
+ const bad=JSON.parse(g.serialize());bad.data.player.strikeGuard={evasion:-1,armor:2};assert.equal(Game.restore(JSON.stringify(bad)),null);
+ const long=JSON.parse(g.serialize());long.data.player.strikeGuard={evasion:9,armor:9};assert.deepEqual(Game.restore(JSON.stringify(long)).player.strikeGuard,{evasion:2,armor:2},'cut to the tuning');
+ assert.ok(g.action('wait'));assert.equal(g.player.strikeGuard,undefined);assert.equal(g.defensiveEvasion(foe,g.player),before);
+ // Tenchu: both, and both cover the enemy phase right after the blow.
+ const h=arena(),u=aim(h,enemy(h,13,10));let during=null;Object.defineProperty(h,'enemyAct',{value:()=>{during??={...h.player.strikeGuard};}});
+ assert.ok(go(h).success);assert.ok(u.hp<1000);assert.deepEqual(during,{evasion:2,armor:2});assert.equal(taken(h),Math.ceil(40*(1-T.tenchuReduction)));
+ assert.equal(meleeStatus(h).filter(s=>/天誅命中|近戰命中/.test(s)).length,2);
+ // An ordinary blow afterwards refreshes the evasion and leaves the cut to run out.
+ h.player.weapon=h.player.owned[0];aim(h,u);assert.ok(h.action('fire'));assert.deepEqual(h.player.strikeGuard,{evasion:1,armor:0});
+ // A miss, a door or crate, and another class get nothing.
+ const m=arena();aim(m,enemy(m,13,10));m.rng=Object.assign(()=>.999,{state:()=>0});assert.ok(go(m).success);assert.equal(m.player.strikeGuard,undefined,'a miss');
+ const c=arena();c.props=[{id:'crate',type:'cover',x:11,y:10,hp:60,maxHp:60}];c.reveal();c.strike({id:'crate',x:11,y:10});assert.equal(c.player.strikeGuard,undefined,'a crate');
+ const b=new Game(3211,[],0,'berserker','onyx');b.player.traits=b.player.traits.filter(x=>x.id!=='sure_blade');const r=arena();r.player.traits=b.player.traits;aim(r,enemy(r,11,10));assert.ok(r.action('fire'));assert.equal(r.player.strikeGuard,undefined,'only the ninja');
+ assert.match(TRAITS.sure_blade.text,new RegExp(`−${T.strikeEvasion}`));assert.match(TRAITS.sure_blade.text,new RegExp(`−${T.tenchuReduction*100}%`));
 });

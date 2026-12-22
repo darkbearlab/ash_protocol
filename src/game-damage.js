@@ -19,7 +19,7 @@ import {collapseNest} from './runtime-enemies.js';
 import {anchorDeath,collapseAnchor,isAnchor,isEnergy,isHost} from './rift.js';
 import {objectSightGrid} from './scenery.js';
 import {CLASS_PERK_TUNING,classPerkRank,markValues} from './class-perks.js';
-import {bladeMultiplier,meleeDefense,meleeReward} from './melee-classes.js';
+import {bladeMultiplier,meleeDefense,strikeDefense,meleeReward} from './melee-classes.js';
 import {orderHit} from './orders.js';
 import {LINE_ITEMS,goggleDrop,infraredDrop,lineDrop,lineReason} from './lines.js';
 import {PREPARED_CATALOG} from './prepared.js';
@@ -322,6 +322,7 @@ export class GameDamage {
     // 3.185.0 (plan C): an enemy's gun meets your armor by its ammunition's curve too; claws, blades and blasts subtract.
     const ammo=attacker&&!blast?PROJECTILE_AMMO[projectile??ENEMY_TYPES[attacker.type]?.projectile]:null,mult=ammo?ammoMultiplier(ammo,p.armor):null;
     damage=reduceDirectDamage(p,meleeDefense(p,Math.max(1,Math.round(mult===null?damage-p.armor:damage*mult))));if(p.guard)damage=Math.max(1,Math.ceil(damage*.5));
+    damage=strikeDefense(p,damage);   // 3.249.0: a Tenchu that landed
     // 3.144.0: a worn exoskeleton's plates take their share of the hit (half of it) before your own plates do.
     // 3.210.0 (docs/BULWARK.md 改版): the bulwark's plates (plate_life) take all of what is left, not half.
     const half=Math.floor(damage/2),frame=exoAbsorb(this,half),absorbed=Math.min(p.plates||0,(activeTrait(p,'plate_life')?damage:half)-frame);p.plates=(p.plates||0)-absorbed;damage-=frame+absorbed;

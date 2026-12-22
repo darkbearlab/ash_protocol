@@ -34,6 +34,10 @@ export function meleeChips(view){
   const p=view.player,out=[];
   if(p.battleSpirit?.stacks)out.push({icon:'flame',n:p.battleSpirit.stacks,tone:'good',text:t('melee-ui.spiritFade',{stacks:p.battleSpirit.stacks,turns:spiritFadeIn(view)})});
   if(view.targeted&&ambushReady(view,view.targeted))out.push({icon:'fang',n:`×${MELEE_TUNING.ambush}`,tone:'good',text:t('melee-ui.ambush',{ambush:MELEE_TUNING.ambush})});
+  // 3.249.0: what the ninja's last melee hit still gives.
+  const S=p.strikeGuard,cut=Math.round(MELEE_TUNING.tenchuReduction*100);
+  if(S?.evasion)out.push({icon:'dodge',n:`+${MELEE_TUNING.strikeEvasion}`,tone:'good',text:t('melee-ui.strikeEvasion',{evasion:MELEE_TUNING.strikeEvasion,turns:S.evasion})});
+  if(S?.armor)out.push({icon:'shield',n:`${cut}%`,tone:'good',text:t('melee-ui.tenchuGuard',{cut,turns:S.armor})});
   if(duelActive(view))out.push({icon:'duel',n:`+${MELEE_TUNING.duelist}`,tone:'good',text:t('melee-ui.duelist',{duelist:MELEE_TUNING.duelist})});
   return out;
 }

@@ -22,7 +22,7 @@ import {expireExposure} from './corner.js';
 import {UNARMED_SLOT} from './unarmed.js';
 import {tickNests} from './runtime-enemies.js';
 import {classPerkRank,markValues} from './class-perks.js';
-import {HOOK_BLADE_RANGE,camoActive,grapplePlan,hookBladePlan,tickSpirit,useGrapple,useHookBlade} from './melee-classes.js';
+import {HOOK_BLADE_RANGE,camoActive,grapplePlan,hookBladePlan,tickSpirit,tickStrikeGuard,useGrapple,useHookBlade} from './melee-classes.js';
 import {LINE_ITEMS,lineReason} from './lines.js';
 import {attackSpeed} from './melee-weapons.js';
 import {PREPARED_CATALOG,canPrepare,isWearable,prepareCost,preparedEntry,weaponSwitchTurns,wornEntry} from './prepared.js';
@@ -283,7 +283,7 @@ export class GameActions {
     if(this.status==='playing'&&p.hp>0)presentStep(this,()=>{if(tickPetBond(this))this.reveal();});
     // Summons rise before skills tick, so the interval counts the rising turn like the old cast did.
     if(this.status==='playing'&&p.hp>0)presentStep(this,()=>{if(tickSummons(this))this.reveal();});
-    tickSpirit(this);tickSkills(p);if(!skillActive(p,'early_warning'))this.sensorContacts=[];
+    tickSpirit(this);tickStrikeGuard(p);tickSkills(p);if(!skillActive(p,'early_warning'))this.sensorContacts=[];
     this.smoke=this.smoke.filter(s=>s.expires>this.turn);
     this.flares=(this.flares||[]).filter(f=>f.expires>this.turn);
     recordGunFlashes(this);   // 3.178.0: this round's muzzle flashes stay lit through the next (src/lighting.js)

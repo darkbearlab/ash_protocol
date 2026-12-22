@@ -8,7 +8,7 @@ import {enemyArmor} from './enemy-affixes.js';
 import {SUPPRESSION_TUNING,finishSuppression,pinned} from './suppression.js';
 import {roundCost,singleShotAt,volleyShots} from './weapons.js';
 import {CLASS_PERK_TUNING,classPerkRank} from './class-perks.js';
-import {ambushMultiplier,ambushReady,bladeMultiplier,camoActive,camoMultiplier,shortenCamo,useHookBlade} from './melee-classes.js';
+import {ambushMultiplier,ambushReady,bladeMultiplier,camoActive,camoMultiplier,shortenCamo,strikeGuard,useHookBlade} from './melee-classes.js';
 import {thrustTargets} from './melee-weapons.js';
 import {toxicShot} from './swarm-fields.js';
 import {hazeShot} from './vents.js';
@@ -178,7 +178,7 @@ export class GameAttacks {
     if(this.enemies.includes(e))recordShot(p,e.id,this.turn);else p.fireChain=null;
     return true;
   }
-  strike(intent=null,slot=this.player.weapon) {
+  strike(intent=null,slot=this.player.weapon,tenchu=false) {   // tenchu: 3.249.0, the blow at the end of a Tenchu
     // 3.180.0: a bump names its enemy, which may stand unseen; the swing then goes in blind (BLIND_TUNING, as a blind shot).
     const p=this.player,w=this.weaponAt(slot),target=this.targeted||(intent?.id?this.enemies.find(e=>e.id===intent.id&&e.hp>0):undefined);
     if(!w.melee)return false;
@@ -195,7 +195,8 @@ export class GameAttacks {
       landed=true;
       // 3.136.0 (src/melee-weapons.js): claws bite harder on an unarmoured enemy; the sabre's blow splashes onto the
       // target's visible neighbours; the chainsaw costs your next action once it bites.
-      const foe=this.enemies.includes(target),bare=w.bareBonus&&foe&&!(enemyArmor(target)>0)?1+w.bareBonus:1;
+      const foe=this.enemies.includes(target);if(foe)strikeGuard(p,tenchu);   // 3.249.0
+      const bare=w.bareBonus&&foe&&!(enemyArmor(target)>0)?1+w.bareBonus:1;
       // 3.210.0: the camouflage's own ×camoMelee multiplies with the ambush's.
       const d=this.weaponDamage(slot),damage=Math.round((d.min+Math.floor(this.rng()*(d.max-d.min+1)))*(ambush?ambushMultiplier(p):1)*camo*bare);this.hitTarget(target,damage,p,w.pierce||0,w);
       if(w.splash&&foe)for(const other of this.enemies.filter(o=>o.hp>0&&o!==target&&distance(o,target)<=1&&this.visible(o)))this.hitTarget(other,Math.round(damage*w.splash),p,w.pierce||0,w);
@@ -225,6 +226,7 @@ export class GameAttacks {
         if(ambush&&!this.shadowBonus)shortenCamo(p);
         this.effects.push({type:'shot',weaponId:w.id,style:'slash',from:{x:p.x,y:p.y},to:{x:o.x,y:o.y},damage:0,miss:!hit});
         if(!hit){this.log(t('game.thrustMiss',{weapon:w.name,chance}),false,t('game.thrustMissReal',{weapon:w.name}));continue;}
+        if(foe)strikeGuard(p);
         const d=this.weaponDamage(p.weapon),damage=Math.round((d.min+Math.floor(this.rng()*(d.max-d.min+1)))*(ambush?ambushMultiplier(p):1)*camoMultiplier(p,w));
         if(this.activeAllies.includes(o))this.damageAlly(o,damage,p);else this.hitTarget(o,damage,p,w.pierce||0,w);
       }

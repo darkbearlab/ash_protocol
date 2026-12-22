@@ -28,7 +28,7 @@ import {validTactics} from './tactics.js';
 import {validRuntime} from './runtime-enemies.js';
 import {AFFIXES,affixAllowed} from './weapons.js';
 import {MAP_FIELDS,validGenerationHistory,validMapMetadata} from './map-geometry.js';
-import {freshSpirit,validMeleeState} from './melee-classes.js';
+import {MELEE_TUNING,freshSpirit,validMeleeState,validStrikeGuard} from './melee-classes.js';
 import {validOrders} from './orders.js';
 import {defaultPrepared,syncWearableTraits,validPrepared} from './prepared.js';
 import {validFieldSmoke} from './swarm-fields.js';
@@ -308,6 +308,9 @@ export class GameSave {
       g.glowsticks??=[];g.gunFlashes??=[];
       if(!Number.isSafeInteger(g.player.glowsticks)||g.player.glowsticks<0||g.player.glowsticks>10000000||typeof g.player.flashlight!=='boolean'||typeof g.player.lightLingers!=='boolean'||!validGlowsticks(g.glowsticks,g.grid)||!validGunFlashes(g.gunFlashes,g.grid)||!(g.lightModel===undefined?g.lamps===undefined:g.lightModel===LIGHT_MODEL&&validLamps(g.lamps,g.grid)))return null;
       if(version<66){g.player.decoys??=0;g.player.mines??=0;g.player.exoPlates??=0;g.decoy??=null;g.mines??=[];g.mineSerial??=0;}
+      // 3.249.0 (SAVE 100): the ninja's guard after a melee hit; longer than today's tuning is cut.
+      if(!validStrikeGuard(g.player.strikeGuard))return null;
+      if(g.player.strikeGuard)for(const k of ['evasion','armor'])g.player.strikeGuard[k]=Math.min(g.player.strikeGuard[k],MELEE_TUNING.strikeTurns);
       if(![0,1].includes(g.player.recovery)||!(g.player.meleeSlot===null||Number.isInteger(g.player.meleeSlot)&&WEAPONS[g.player.weaponBases[g.player.meleeSlot]]?.melee))return null;
       if(!['escapeLines','redeployLines'].every(k=>Number.isSafeInteger(g.player[k])&&g.player[k]>=0&&g.player[k]<=10000000))return null;
       if(!Number.isSafeInteger(g.player.flares)||g.player.flares<0||g.player.flares>10000000||!validFlares(g.flares,g.grid,g.turn))return null;

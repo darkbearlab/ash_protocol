@@ -13,7 +13,7 @@ import {presentStep} from './presentation.js';
 import {enemyDisplayName as enemyName} from './enemy-affixes.js';
 import {playerCallout} from './callouts.js';
 // camoMelee (3.210.0): the ninja's melee damage while its camouflage is on, multiplied with the ambush's.
-export const MELEE_TUNING={bloodlust:.2,spiritMax:5,spiritReduction:.05,spiritDelay:5,spiritInterval:2,bladeDamage:.1,bladeReduction:.1,ambush:1.5,ambushCooldown:1,duelist:15,camoEvasion:30,camoMelee:1.5};
+export const MELEE_TUNING={bloodlust:.2,spiritMax:5,spiritReduction:.05,spiritDelay:5,spiritInterval:2,bladeDamage:.1,bladeReduction:.1,ambush:1.5,ambushCooldown:1,duelist:15,camoEvasion:30,camoMelee:1.5,strikeEvasion:20,tenchuReduction:.5,strikeTurns:2};
 export const GRAPPLE_RANGE=5,GRAPPLE_COOLDOWN=4,CAMO_DURATION=5,CAMO_COOLDOWN=10;
 // 3.210.0 (user decisions 2026-10-01, docs/MELEE_CLASSES.md 迷彩中的連斬). The numbers are Claude's starting points.
 // - 穩刃 sure_blade: the ninja's own melee (blade, bump, hook blade) lands at a fixed SURE_BLADE percent, whatever the
@@ -22,6 +22,14 @@ export const GRAPPLE_RANGE=5,GRAPPLE_COOLDOWN=4,CAMO_DURATION=5,CAMO_COOLDOWN=10
 //   and replays store): while the camouflage is on, the blade carries a short line that pulls only the ninja, then
 //   strikes, all in one action; the ninja shouts 「天誅！」 every time. See hookBladePlan below for the line and the landing.
 export const SURE_BLADE=99,HOOK_BLADE_RANGE=4;
+// 3.249.0 (user): a melee hit of the ninja's own (sure_blade) on an enemy makes it harder to hit, ranged and melee, by
+// strikeEvasion; a Tenchu that lands also cuts the direct damage it takes by tenchuReduction. Both last strikeTurns enemy
+// phases, the one right after the blow included; another hit starts the count again, it never adds up. The state
+// (`strikeGuard`: turns left of each) is only on a player that has some left. The numbers are Claude's starting points.
+export function strikeGuard(p,tenchu=false){if(!activeTrait(p,'sure_blade'))return;const s=p.strikeGuard||{evasion:0,armor:0};p.strikeGuard={evasion:MELEE_TUNING.strikeTurns,armor:tenchu?MELEE_TUNING.strikeTurns:s.armor};}
+export function tickStrikeGuard(p){const s=p.strikeGuard;if(!s)return;const next={evasion:Math.max(0,s.evasion-1),armor:Math.max(0,s.armor-1)};if(next.evasion||next.armor)p.strikeGuard=next;else delete p.strikeGuard;}
+export const strikeDefense=(p,damage)=>p.strikeGuard?.armor>0?Math.max(1,Math.ceil(damage*(1-MELEE_TUNING.tenchuReduction))):damage;
+export const validStrikeGuard=s=>s===undefined||Boolean(s)&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).length===2&&['evasion','armor'].every(k=>Number.isInteger(s[k])&&s[k]>=0)&&s.evasion+s.armor>0;
 export const camoActive=p=>(p?.skillState?.camouflage?.remaining||0)>0;
 // The camouflage's own multiplier on a melee hit of yours (never on a bare-handed one, like the ambush).
 export const camoMultiplier=(p,w)=>camoActive(p)&&!w?.unarmed?MELEE_TUNING.camoMelee:1;
@@ -46,6 +54,7 @@ export const duelActive=g=>{const p=g.player;return activeTrait(p,'duelist')&&g.
 export function defensiveEvasion(g,attacker,target){
  if(target!==g.player||!g.enemies.includes(attacker))return 0;
  const p=g.player;let bonus=p.skillState?.camouflage?.remaining>0?MELEE_TUNING.camoEvasion:0;
+ if(p.strikeGuard?.evasion>0)bonus+=MELEE_TUNING.strikeEvasion;
  if(duelActive(g))bonus+=MELEE_TUNING.duelist;
  return bonus;
 }
@@ -125,7 +134,7 @@ export function useHookBlade(g,id,slot){
   g.effects.push({type:'tonguePull',sourceId:'player',grapple:true,from,to:{...point},origin:plan.swap?{...point}:{x:enemy.x,y:enemy.y},damage:0});
   g.log(t(plan.swap?'melee-classes.hookThrough':'melee-classes.hookPulled',{target:enemyName(enemy)}));g.reveal();
  });
- g.target=enemy.id;return g.strike({id:enemy.id,x:enemy.x,y:enemy.y},plan.slot);
+ g.target=enemy.id;return g.strike({id:enemy.id,x:enemy.x,y:enemy.y},plan.slot,true);
 }
 export function validMeleeState(p,turn){const s=p.battleSpirit;return s&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).length===2&&Number.isInteger(s.stacks)&&s.stacks>=0&&s.stacks<=spiritLimit(p)&&(s.lastKill===null?s.stacks===0:Number.isSafeInteger(s.lastKill)&&s.lastKill>=1&&s.lastKill<=turn);}
 
