@@ -74,7 +74,7 @@ import {rankedName} from './ranked-profile.js';
 // 3.206.3: the topic modules (declarations only; they load before this file's start-up code runs).
 import {floorToast,notify,notifyLatest,renderEffects,update} from './controller-hud.js';
 import {bossScene,bossSceneTick,closeCourseCard,courseCard,courseHolds,courseNext,courseWaiting,endRecordComms,kia,kiaTick,playRecordComms,recordComms,resetKia,sayComms,setCourseWaiting,startBossDeath,startKia} from './controller-comms.js';
-import {HOTKEY_RUN,cancelAim,centerCamera,cycleTarget,fireWeapon,grenade,interact,move,operatorReady,recoverCorpse,retarget,setAim,setBlindAim,setDroneAim,setPetAim,setSuppressAim,skill,startBlindAim,startDeploy,startThrowAim,toggleTargeting,useItem,zoomBy} from './controller-aim.js';
+import {HOTKEY_RUN,cancelAim,centerCamera,chooseAt,cycleTarget,fireWeapon,grenade,interact,move,operatorReady,recoverCorpse,retarget,setAim,setBlindAim,setDroneAim,setPetAim,setSuppressAim,skill,startBlindAim,startDeploy,startThrowAim,toggleTargeting,useItem,zoomBy} from './controller-aim.js';
 import {MISSION_IDS,drawOperatorSprites,openRanked,putOffReports,rankedBoardReturn,refreshRankedBoard,refreshRankedResult,runIsLive,showDeployDifficulty,showDeployMission,showDeployOperator,showDeployment,showIntro,showKillhouseMenu,showRankedBoard,showRankedReport,spendRankedTicket,startQuick} from './controller-deploy.js';
 import {bestiary,buyUnlock,confirmUnlock,showBriefing,showHelp,showJournal,showLevelUp,showLog,showMap,showMission,showPerks,showResult,showUnlocks} from './controller-screens.js';
 import {INVENTORY_TABS,inventoryTab,refreshTerminalDeal,setTerminalDraft,showBlueprints,showInventory,showTerminal,showTerminalDeal,showWeaponComparison,showWorkshop,startDeployAim,terminalDraft} from './controller-pack.js';
@@ -222,6 +222,7 @@ function act(type,arg) {
   skipPlayback();
   if(playback||orientationBlocked||!entered||$('#modal').open||courseHolds()||bossScene||performance.now()<lockUntil)return false;   // bossScene: 3.204.0
   pointerStart=null;
+  if(renderer.mode==='interact')cancelAim();   // 3.241.0: doing anything else puts the interact cards away
   commsBefore=commsSnapshot(game);
   const oldLog=game.logs[0],{success,steps}=captureAction(game,()=>game.action(type,arg));
   if(!success&&game.refusal)sayLine(game.refusal.cue,game.refusal.item?{item:game.refusal.item}:{});
@@ -408,7 +409,8 @@ document.addEventListener('click',e=>{
     if(game.actionCost('prepare',{category,id})>0){modalAction('prepare',{category,id});return;}
     if(game.action('prepare',{category,id})){update();showInventory(category,id?t('controller.pack.readiedFree'):t('controller.pack.unreadiedFree'));$(`[data-inventory-tab="${category}"]`).focus({preventScroll:true});}return;
   }
-  if(b.dataset.context){close();if(b.dataset.context.startsWith('objective:')){act('recoverObjective',b.dataset.context.slice(10));return;}if(b.dataset.context.startsWith('case:')){act('openContainer',b.dataset.context.slice(5));return;}if(b.dataset.context.startsWith('door:')){const door=game.nearbyDoors.find(d=>d.id===b.dataset.context.slice(5));if(door)act('door',{id:door.id,open:!door.open});}else if(b.dataset.context==='bag')showInventory('weapon');else if(b.dataset.context==='terminal')showTerminal();else if(b.dataset.context==='operator')recoverCorpse();else if(b.dataset.context==='exitStep'){if(exitStep(game))act('move',exitStep(game));}else act('interact');return;}
+  if(b.dataset.choiceCancel!==undefined){cancelAim();return;}
+  if(b.dataset.context){close();cancelAim();if(b.dataset.context.startsWith('objective:')){act('recoverObjective',b.dataset.context.slice(10));return;}if(b.dataset.context.startsWith('case:')){act('openContainer',b.dataset.context.slice(5));return;}if(b.dataset.context.startsWith('door:')){const door=game.nearbyDoors.find(d=>d.id===b.dataset.context.slice(5));if(door)act('door',{id:door.id,open:!door.open});}else if(b.dataset.context==='bag')showInventory('weapon');else if(b.dataset.context==='terminal')showTerminal();else if(b.dataset.context==='operator')recoverCorpse();else if(b.dataset.context==='exitStep'){if(exitStep(game))act('move',exitStep(game));}else act('interact');return;}
   if(b.dataset.move){move(...b.dataset.move.split(',').map(Number));return;}
   if(b.dataset.slot!==undefined){pickDeckSlot(Number(b.dataset.slot));return;}
   if(b.dataset.perk){game.choosePerk(b.dataset.perk);$('#modal').close();update();return;}
@@ -568,6 +570,7 @@ $('#battle').addEventListener('pointerup',e=>{
   const slid=Math.hypot(e.clientX-pointerStart.x,e.clientY-pointerStart.y)>FRAME_TUNING.dragPx;pointerStart=null;if(slid)return;   // begun during playback, so it never became a drag
   // A tap: one step at most, no hidden pathfinding.
   const r=$('#battle').getBoundingClientRect(),pos=renderer.unproject(e.clientX-r.left,e.clientY-r.top);
+  if(renderer.mode==='interact'){chooseAt(pos);return;}
   if(renderer.mode==='pet'){setPetAim(pos);return;}
   if(renderer.mode==='drone'){setDroneAim(pos);return;}
   if(renderer.mode==='grenade'||renderer.mode==='launch'||renderer.mode==='flare'||renderer.mode==='rope'||renderer.mode==='place'){setAim(pos);return;}
@@ -625,6 +628,7 @@ document.addEventListener('keydown',e=>{
   }
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   // Commands come from the player's bindings (src/hotkeys.js); Escape is fixed to cancelling and the menu.
+  if(renderer.choices&&!playback&&!$('#modal').open&&/^[1-9]$/.test(e.key)){e.preventDefault();renderer.choices.cards[e.key-1]?.click();return;}
   const key=normalizeKey(e.key),command=key==='Escape'?'menu':hotkeyMap.get(key);
   // Only a command key skips, and never a held key's auto-repeat: holding an arrow must not walk blind through turns.
   if(command&&!e.repeat&&!e.target.matches('input,textarea,select')&&skipPlayback()&&$('#modal').open){e.preventDefault();return;}

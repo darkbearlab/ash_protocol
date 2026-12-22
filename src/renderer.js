@@ -25,7 +25,7 @@ import {CorpseLayer} from './corpse-layer.js';
 import {THEMES} from './themes.js';
 import {FRAME_TUNING,cameraFrame,cameraLean,knownBounds,leanStep,zoomStep} from './camera.js';
 import './muzzle-flash.js';   // load order only (3.206.3 split)
-import {CARD_INSET,cardNudge,targetCardPlacement,actorObstacle} from './target-card.js';
+import {CARD_INSET,cardNudge,choiceLayout,targetCardPlacement,actorObstacle} from './target-card.js';
 // 3.206.3: the class is split by topic; each file holds one topic's methods, copied onto Renderer below (src/mixin.js).
 import {mixin} from './mixin.js';
 import {RendererMap} from './renderer-map.js';
@@ -115,7 +115,7 @@ export class Renderer {
   // starts from the exact framing instead of easing across it.
   updateCamera(dt){
     // While the operative falls (3.174.0) the camera looks at nothing else.
-    const g=this.game,fallen=this.kia,locked=!fallen&&this.targetingEnabled?g.targeted:null,holds=fallen?[]:this.effects.filter(e=>e.type==='cameraHold'&&this.time-e.time<e.duration).map(e=>e.to);
+    const g=this.game,fallen=this.kia,locked=!fallen&&this.targetingEnabled&&!this.choices?g.targeted:null,holds=fallen?[]:this.effects.filter(e=>e.type==='cameraHold'&&this.time-e.time<e.duration).map(e=>e.to);
     const target=locked?this.visualActor(locked):null,aim=fallen?null:this.aim,points=[target,aim,...holds].filter(Boolean);
     const scene=[g.seed,g.floor,this.w,this.h].join(':'),sameScene=scene===this.cameraScene;
     // A dragged view (look) ends when an aim starts or ends, a scene takes the camera, or the floor changes.
@@ -142,14 +142,28 @@ export class Renderer {
     if(this.cardShift?.key!==key)this.cardShift={key,step:cardNudge({player:you,target,points,lean,tile,width:this.w,height:this.h,cardWidth:ui.width,cardHeight:ui.height,bottomInset:CARD_INSET,held:same?this.cardShift?.step:null})};
     return this.cardShift.step;
   }
+  // 3.241.0: the interact cards (src/controller-aim.js showChoices) follow the camera; the page is written only when it moved.
+  placeChoices(){
+    const ch=this.choices,you=this.project(this.game.player.x,this.game.player.y),key=[you.x,you.y,this.tile,this.w,this.h].join('|');if(ch.key===key)return;ch.key=key;
+    const at=ch.options.map(o=>this.project(o.at.x,o.at.y)),size=cards=>choiceLayout({player:you,tile:this.tile,width:this.w,height:this.h,cards});
+    const wide=size(at.map(p=>({at:p,h:44}))).width;if(ch.width!==wide){ch.width=wide;for(const el of ch.cards)el.style.width=`${wide}px`;ch.heights=ch.cards.map(el=>Math.ceil(el.getBoundingClientRect().height)||44);}
+    const plan=size(at.map((p,i)=>({at:p,h:ch.heights[i]}))),r=this.tile*.36,onTile=p=>Number.isInteger(p.x)&&Number.isInteger(p.y);   // a door stands between two tiles: only its line
+    plan.cards.forEach((c,i)=>{ch.cards[i].style.transform=`translate(${c.x}px,${c.y}px)`;ch.cards[i].dataset.side=c.side;});ch.cancel.style.transform=`translate(${plan.cancel.x}px,${plan.cancel.y}px)`;
+    ch.links.setAttribute('viewBox',`0 0 ${this.w} ${this.h}`);
+    // Each card is thrown up by a laser at its tile: a fan of light onto the card's near edge, a bright line, a dot where it starts.
+    ch.links.querySelector('.beams').innerHTML=plan.cards.map((c,i)=>`<linearGradient id="choice-beam-${i}" gradientUnits="userSpaceOnUse" x1="${at[i].x}" y1="${at[i].y}" x2="${c.link.x}" y2="${c.link.y}"><stop offset="0" stop-color="#ffd489" stop-opacity=".5"/><stop offset="1" stop-color="#ffb84d" stop-opacity=".1"/></linearGradient><path style="fill:url(#choice-beam-${i})" d="M ${at[i].x} ${at[i].y} L ${c.link.x} ${c.y} V ${c.y+c.h} z"/><circle cx="${at[i].x}" cy="${at[i].y}" r="2.5"/>`).join('');
+    const lines=plan.cards.map((c,i)=>`M ${c.link.x} ${c.link.y} L ${at[i].x} ${at[i].y}${onTile(ch.options[i].at)?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>` M ${at[i].x+x*r} ${at[i].y+y*r*.45} V ${at[i].y+y*r} H ${at[i].x+x*r*.45}`).join(''):''}`).join(' ');
+    for(const path of ch.links.querySelectorAll('.halo,.core'))path.setAttribute('d',lines);
+    ch.links.removeAttribute('hidden');
+  }
   placeTargetCard(){
-    const ui=this.targetUI,g=this.game;if(!ui)return;
+    const ui=this.targetUI,g=this.game;if(this.choices)this.placeChoices();if(!ui)return;
     // 3.238.0: nothing it is placed by has changed since the last frame, so the card stays as it is. A change to the game
     // itself arrives as another state (playback), another turn or target, or `dirty` (the controller's update).
-    const cam=this.camera,sliding=this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel),now=[g,g.turn,g.target,Boolean(ui.card.hidden),this.w,this.h,this.tile,cam.x,cam.y,this.sprites.naturalWidth];
+    const cam=this.camera,sliding=this.effects.some(e=>e.type==='move'&&this.time-e.time<e.travel),now=[g,g.turn,g.target,Boolean(ui.card.hidden),Boolean(this.choices),this.w,this.h,this.tile,cam.x,cam.y,this.sprites.naturalWidth];
     if(!ui.dirty&&!sliding&&ui.last?.every((v,i)=>v===now[i]))return;ui.last=sliding?null:now;
     const target=g.targeted;if(target&&ui.empty){ui.empty=false;ui.dirty=true;}
-    if(!target||ui.card.hidden){ui.empty=true;ui.dirty=false;ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
+    if(!target||ui.card.hidden||this.choices){ui.empty=true;ui.dirty=false;ui.card.style.visibility='hidden';ui.link.setAttribute('hidden','');ui.frame=null;return;}
     const frame=[sliding?this.time:0,target.id,target.x,target.y,this.game.player.x,this.game.player.y,this.w,this.h,this.tile,this.camera.x,this.camera.y,this.sprites.naturalWidth,...this.game.visibleEnemies.flatMap(e=>[e.id,e.x,e.y])].join(',');
     if(!ui.dirty&&ui.frame===frame)return;ui.frame=frame;
     const compact=this.w<240;if(ui.compact!==compact){ui.card.classList.toggle('compact',compact);ui.compact=compact;ui.dirty=true;}

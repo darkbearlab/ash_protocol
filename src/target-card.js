@@ -137,3 +137,31 @@ export function cardNudge({player,target,points,lean,tile,width,height,cardWidth
   for(let j=-N;j<=N;j++)for(let i=-N;i<=N;i++){const n={x:i*NUDGE_TUNING.step,y:j*NUDGE_TUNING.step},d=Math.hypot(n.x,n.y);if(d&&(!best||d<best.d)&&fits(n))best={...n,d};}
   return best?{x:best.x,y:best.y}:none;
 }
+// 3.241.0 (user): several things to interact with at once. Each gets a card beside the tiles around you, with a line to its
+// own tile, and one more card (✕) under you cancels. Targets west of you go left and those east go right; the ones straight
+// up, down or underfoot go where there is more room. `cards` is [{at:{x,y},h}], `at` on screen; the corners the health
+// bars (top left) and the map buttons (bottom right) use are kept free.
+export const CHOICE_TUNING=Object.freeze({cardWidth:112,minWidth:72,gap:6,cancel:44,hudTop:84,mapBottom:42});
+export function choiceLayout({player,tile,width,height,cards}){
+  const C=CHOICE_TUNING,pad=5,reach=tile*1.5+8,room=Math.min(player.x,width-player.x)-reach-pad,w=Math.max(C.minWidth,Math.min(C.cardWidth,Math.floor(room)));
+  const cols={left:{x:Math.max(pad,player.x-reach-w),top:C.hudTop,end:height-pad,list:[]},right:{x:Math.min(width-pad-w,player.x+reach),top:pad,end:height-C.mapBottom,list:[]}};
+  const used=col=>col.list.reduce((n,i)=>n+cards[i].h+C.gap,0),middle=[];
+  cards.forEach((c,i)=>{const dx=c.at.x-player.x;if(Math.abs(dx)<tile*.25)middle.push(i);else cols[dx<0?'left':'right'].list.push(i);});
+  for(const i of middle)(used(cols.left)<used(cols.right)?cols.left:cols.right).list.push(i);
+  // More than a side holds: the last ones move across while the other side has room.
+  for(const [a,b] of [[cols.left,cols.right],[cols.right,cols.left]])while(used(a)-C.gap>a.end-a.top&&a.list.length&&used(b)+cards[a.list.at(-1)].h<=b.end-b.top)b.list.push(a.list.pop());
+  const out=[];
+  for(const [side,col] of Object.entries(cols)){
+    if(!col.list.length)continue;
+    col.list.sort((a,b)=>cards[a].at.y-cards[b].at.y||a-b);
+    // Each beside its own target, then pushed apart: down in order, and back up from the bottom edge.
+    const ys=col.list.map(i=>cards[i].at.y-cards[i].h/2);
+    // Centred as a group on what they point at.
+    let y=-Infinity;col.list.forEach((i,k)=>{ys[k]=Math.max(ys[k],y);y=ys[k]+cards[i].h+C.gap;});
+    const drift=col.list.reduce((n,i,k)=>n+ys[k]+cards[i].h/2-cards[i].at.y,0)/col.list.length;
+    const lowest=ys.at(-1)+cards[col.list.at(-1)].h,shift=Math.max(col.top-ys[0],Math.min(col.end-lowest,-drift));
+    col.list.forEach((i,k)=>{const r={x:Math.round(col.x),y:Math.round(ys[k]+shift),w,h:cards[i].h};out[i]={...r,side,link:{x:side==='left'?r.x+w:r.x,y:r.y+r.h/2}};});
+  }
+  const cancel={x:Math.round(Math.max(pad,Math.min(width-pad-C.cancel,player.x-C.cancel/2))),y:Math.round(Math.min(height-pad-C.cancel,player.y+reach)),w:C.cancel,h:C.cancel};
+  return {width:w,cards:out,cancel};
+}

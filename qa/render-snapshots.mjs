@@ -250,11 +250,11 @@ const DOM_STEPS=[
  ...['log','mission','journal','help','hotkeys','deckEditor'].map(m=>['run-'+m,`document.querySelector('#modal').close();await wait(100);openModal('${m}');await wait(200);return H('#modal');`]),
  ['run-terminal',`document.querySelector('#modal').close();await wait(100);const g=__ashSim.game,term=g.props.find(o=>o.type==='terminal'&&!o.used);if(!term)return 'no terminal';
    const spot=[[0,1],[1,0],[0,-1],[-1,0]].map(([dx,dy])=>({x:term.x+dx,y:term.y+dy})).find(q=>g.passable(q.x,q.y)&&!g.enemies.some(e=>e.hp>0&&e.x===q.x&&e.y===q.y));Object.assign(g.player,spot);g.reveal();__ashSim.update();await wait(100);
-   click('[data-action="interact"]');await wait(250);let out=H('#modal');const pick=document.querySelector('#modal [data-context^="terminal"]');if(pick){pick.click();await wait(250);out+=H('#modal');}
+   click('[data-action="interact"]');await wait(250);let out=H('#modal')+H('#choice-cards');const pick=document.querySelector('[data-context^="terminal"]');if(pick){pick.click();await wait(250);out+=H('#modal');}
    const deal=document.querySelector('#modal [data-terminal-pick]');if(deal){deal.click();await wait(200);out+=H('#modal');}return out;`],
  ['comms-strip',`document.querySelector('#modal').close();await wait(100);__ashComms.say('QA 通訊測試');await wait(700);return H('.comms-layer');`],
  ['run-descend',`const g=__ashSim.game,x=g.exitPoint;const spot=[[0,1],[1,0],[0,-1],[-1,0],[0,0]].map(([dx,dy])=>({x:x.x+dx,y:x.y+dy})).find(q=>g.passable(q.x,q.y)&&!g.enemies.some(e=>e.hp>0&&e.x===q.x&&e.y===q.y));
-   Object.assign(g.player,spot);g.reveal();__ashSim.update();await wait(100);click('[data-action="interact"]');await wait(250);let out=H('#modal');const go=document.querySelector('#modal [data-context="descend"]');if(go){go.click();await settle();}
+   Object.assign(g.player,spot);g.reveal();__ashSim.update();await wait(100);click('[data-action="interact"]');await wait(250);let out=H('#modal')+H('#choice-cards');const go=document.querySelector('[data-context="descend"]');if(go){go.click();await settle();}
    for(let i=0;i<3&&document.querySelector('#modal').open;i++){out+=H('#modal');click('#modal [data-modal="close"]')||click('#modal button');await wait(300);}return out+'floor '+__ashSim.game.floor+H('#level');`],
  ['boss-intro',`return await __rsBoss();`],
  ['operative-intro',`return 'operative';`],   // 3.207.0: a delisted operative's two-line intro (operativeIntro below)
