@@ -877,7 +877,7 @@
    "turnStunned": "{\"aim\":null,\"charge\":false,\"control\":{\"disabled\":1,\"immune\":0},\"fireChain\":null,\"fx\":[],\"hp\":500,\"logs\":2,\"marks\":[],\"player\":{\"hp\":999,\"traits\":[\"biological\",\"braced\",\"correction\"],\"x\":10,\"y\":10},\"rng\":475,\"vaultExposed\":false,\"windup\":0,\"x\":13,\"y\":10}"
   },
   "opRecon": {
-   "decoy": "{\"decoy\":null,\"ret\":true,\"rng\":1831566288}",
+   "decoy": "{\"decoy\":{\"expires\":4,\"fooled\":[\"u\"],\"hp\":9,\"maxHp\":30,\"x\":13,\"y\":11},\"ret\":true,\"rng\":1831566288}",
    "decoyBeside": "{\"decoy\":{\"expires\":4,\"fooled\":[],\"hp\":30,\"maxHp\":30,\"x\":13,\"y\":11},\"ret\":false,\"rng\":475}",
    "mine": "{\"mines\":[],\"ret\":true,\"rng\":1831566288}",
    "stepOff": "{\"ret\":true,\"x\":12,\"y\":10}",

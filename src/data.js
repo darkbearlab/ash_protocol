@@ -133,14 +133,15 @@ ENEMY_TYPES.burnline={...ENEMY_TYPES.boss,sprite:{scale:1.15},behavior:'burnline
 // eight (docs/BOSSES.md section 5, the numbers). No 快速 or 紅外線 affix, as for the other bosses; the recon sees
 // through smoke by its own card (its class rule), not by an affix.
 // - soldier: a rifle burst every turn; early warning every few rounds, and a grenade when you come too close (`grenades`).
-// - recon: throws smoke between you and itself and shoots you through it.
+// - recon: throws smoke between you and itself and shoots you through it. 3.250.0 (user): the class's own SMG in place
+//   of the rifle it had, as strong as the engineer's; one tile more reach, for the recon's extended burst.
 // - engineer: an SMG, and a drone of a changing kind every two rounds, at most three at once.
 // - berserker: the giant bug's charge and a grapple (the swarm bosses' charge and tongue), and it heals when it cuts you.
 // - ninja: optical camouflage; an SMG, and a knife when it stands beside you (`knife`, the blow's damage).
 const OPERATIVE_TINT='#c46a5c';
 const operative=(cls,patch)=>({sprite:{key:'rifleman',tint:OPERATIVE_TINT},drawing:{shape:'humanoid',color:OPERATIVE_TINT},tags:['boss'],traits:['suppression_resistance'],rounds:1,attackStyle:'bullet',operative:cls,barredAffixes:['fast','infrared'],armor:0,color:OPERATIVE_TINT,xp:5,...patch});
 ENEMY_TYPES.delisted_soldier=operative('soldier',{projectile:'rifle',casing:'rifle',flashlight:'always',rounds:4,rapid:true,grenades:true,loot:{weapon:0,chance:1,ammo:'ammo'},name:t('enemyTypes.delisted_soldier.name'),hp:320,damage:42,range:7,role:t('enemyTypes.delisted_soldier.role')});
-ENEMY_TYPES.delisted_recon=operative('recon',{projectile:'rifle',casing:'rifle',traits:['suppression_resistance','infrared'],rounds:3,rapid:true,loot:{weapon:3,chance:1,ammo:'ammo'},name:t('enemyTypes.delisted_recon.name'),hp:240,damage:42,range:8,role:t('enemyTypes.delisted_recon.role')});
+ENEMY_TYPES.delisted_recon=operative('recon',{projectile:'smg',casing:'pistol',traits:['suppression_resistance','infrared'],rounds:4,rapid:true,loot:{weapon:2,chance:1,ammo:'pistol'},name:t('enemyTypes.delisted_recon.name'),hp:240,damage:20,range:6,role:t('enemyTypes.delisted_recon.role')});
 ENEMY_TYPES.delisted_engineer=operative('engineer',{projectile:'smg',casing:'pistol',flashlight:'always',rounds:4,rapid:true,loot:{weapon:2,chance:1,ammo:'pistol'},name:t('enemyTypes.delisted_engineer.name'),hp:240,damage:20,range:5,role:t('enemyTypes.delisted_engineer.role')});
 ENEMY_TYPES.delisted_berserker=operative('berserker',{projectile:'melee',tags:['boss','breaker'],attackStyle:'slash',rapid:true,specials:['charge','tongue'],tongue:true,grapple:true,loot:{ammo:'shell'},name:t('enemyTypes.delisted_berserker.name'),hp:380,damage:32,range:1,armor:3,role:t('enemyTypes.delisted_berserker.role')});
 ENEMY_TYPES.delisted_ninja=operative('ninja',{projectile:'smg',casing:'pistol',rounds:4,rapid:true,knife:36,loot:{weapon:2,chance:1,ammo:'pistol'},name:t('enemyTypes.delisted_ninja.name'),hp:200,damage:28,range:5,role:t('enemyTypes.delisted_ninja.role')});

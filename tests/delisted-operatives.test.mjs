@@ -53,7 +53,9 @@ test('the cards: five classes, the user\'s hit points and armour, human bosses w
   assert.equal(ENEMY_TYPES.delisted_soldier.grenades,true);assert.deepEqual(ENEMY_TYPES.delisted_berserker.specials,['charge','tongue']);assert.equal(ENEMY_TYPES.delisted_berserker.grapple,true);
   assert.equal(ENEMY_TYPES.delisted_ninja.knife,36);assert.deepEqual(enemyBand('delisted_ninja'),[1,4],'it closes in');
   // Guns (Claude's, docs/BOSSES.md section 5: about four of its turns to kill you in the open, eight or so behind cover).
-  assert.deepEqual(OPERATIVE_CLASSES.map(c=>[ENEMY_TYPES[operativeType(c)].damage,ENEMY_TYPES[operativeType(c)].range,ENEMY_TYPES[operativeType(c)].rounds]),[[42,7,4],[42,8,3],[20,5,4],[32,1,1],[28,5,4]]);
+  assert.deepEqual(OPERATIVE_CLASSES.map(c=>[ENEMY_TYPES[operativeType(c)].damage,ENEMY_TYPES[operativeType(c)].range,ENEMY_TYPES[operativeType(c)].rounds]),[[42,7,4],[20,6,4],[20,5,4],[32,1,1],[28,5,4]]);
+  // 3.250.0 (user): each carries its class's default weapon, and drops it.
+  assert.deepEqual(['soldier','recon','engineer','ninja'].map(c=>[ENEMY_TYPES[operativeType(c)].projectile,ENEMY_TYPES[operativeType(c)].loot.weapon]),[['rifle',0],['smg',2],['smg',2],['smg',2]]);assert.deepEqual(enemyBand('delisted_recon'),[2,5]);
 });
 
 test('the draw: 30% of loyalist and rebel floor 6, then every boss floor in endless; a hash of the seed, no dice',()=>{
@@ -144,8 +146,8 @@ test('偵察兵: smoke between you, a round of warning, eight rounds from throw 
   const cloud=g.smoke.at(-1);assert.equal(e.smokeIntent,undefined);assert.equal(e.smokeCooldown,T.smoke.cooldown);
   assert.equal(cloud.cells.length,13);assert.equal(cloud.expires,g.turn+SMOKE_DURATION-1);assert.ok(cloud.cells.some(q=>q.x===13&&q.y===10));
   assert.equal(g.sight(e,p),true,'it sees you through its smoke');assert.equal(g.sight(p,e),false,'you do not see it');assert.ok(!g.visibleEnemies.includes(e));
-  // It fires through the smoke once its shot is wound up.
-  fixed(g,0);g.enemyAct(e);g.enemyAct(e);assert.ok(p.hp<999,'shot through the smoke');
+  // It fires through the smoke once its shot is wound up; from 6 tiles it first steps into its band (2-5, 3.250.0).
+  fixed(g,0);g.enemyAct(e);g.enemyAct(e);g.enemyAct(e);assert.ok(p.hp<999,'shot through the smoke');
   // Throw to throw: eight rounds (cooldown 7 plus the round of warning).
   const r=field(),c=op(r,'recon',16,10);r.player.hp=r.player.maxHp=1e6;const thrown=[];
   for(let i=0;i<20;i++){const before=r.smoke.length;r.action('wait');if(r.smoke.length>before||r.logs.some(l=>l.turn===r.turn&&l.text===t('operatives.smokeThrown',{enemy:enemyDisplayName(c)})))thrown.push(r.turn);r.player.hp=1e6;}
